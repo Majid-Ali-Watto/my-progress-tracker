@@ -1,0 +1,72 @@
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; display: flex; flex-direction: column;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text); background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.muted { color: var(--text-3); }
+.small { font-size: 12px; }
+kbd {
+  display: inline-block; min-width: 18px; padding: 0 4px; border: 1px solid var(--border-strong);
+  border-bottom-width: 2px; border-radius: 4px; font: 11px/16px ui-monospace, monospace;
+  text-align: center; color: var(--text-2); background: var(--surface);
+}
+
+input, select, textarea {
+  height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px;
+  background: var(--surface); outline: none; transition: border-color .12s, box-shadow .12s;
+}
+textarea { height: auto; padding: 8px 10px; width: 100%; resize: vertical; }
+select { padding-right: 6px; cursor: pointer; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+input[type="checkbox"] { height: auto; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  height: 32px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 6px;
+  background: var(--surface); cursor: pointer; white-space: nowrap; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 6px; transition: background .12s, border-color .12s, filter .12s;
+}
+.btn:hover:not(:disabled) { background: var(--surface-2); }
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-jira { background: var(--jira); border-color: var(--jira); color: #fff; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn-primary:hover:not(:disabled), .btn-jira:hover:not(:disabled), .btn-danger:hover:not(:disabled) {
+  background: var(--accent); filter: brightness(1.08);
+}
+.btn-jira:hover:not(:disabled) { background: var(--jira); }
+.btn-danger:hover:not(:disabled) { background: var(--danger); }
+.btn-ghost { border-color: transparent; background: transparent; color: var(--text-2); }
+.btn-ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.btn-danger-ghost { color: var(--danger); }
+.btn-danger-ghost:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
+.btn-icon { width: 32px; padding: 0; justify-content: center; font-size: 16px; }
+.btn.loading .spin-icon { display: inline-block; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Badges ---------- */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px;
+  border-radius: 11px; font-size: 12px; font-weight: 500;
+  background: var(--st-grey-bg); color: var(--st-grey);
+}
+.badge.dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.plain { background: transparent; padding: 0; color: var(--text-2); font-weight: 400; }
+.tone-grey   { background: var(--st-grey-bg);   color: var(--st-grey); }
+.tone-blue   { background: var(--st-blue-bg);   color: var(--st-blue); }
+.tone-purple { background: var(--st-purple-bg); color: var(--st-purple); }
+.tone-yellow { background: var(--st-yellow-bg); color: var(--st-yellow); }
+.tone-orange { background: var(--st-orange-bg); color: var(--st-orange); }
+.tone-green  { background: var(--st-green-bg);  color: var(--st-green); }
+.tone-red    { background: var(--st-red-bg);    color: var(--st-red); }
+.tone-muted  { background: var(--st-grey-bg);   color: var(--text-3); text-decoration: line-through; }
+.badge.source-jira { color: var(--jira); }
+.props dd { font-size: 13.5px; }
+.props .badge.plain { font-size: 13.5px; }

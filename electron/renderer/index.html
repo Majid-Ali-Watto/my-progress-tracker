@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Progress Tracker</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-start">
+      <h1 class="brand">Progress Tracker</h1>
+      <nav class="tabs" aria-label="Sections">
+        <button class="tab" data-view-tab="tickets" title="Tickets (Ctrl+1)">Tickets</button>
+        <button class="tab" data-view-tab="activities" title="Activity: meetings, reviews, learning… (Ctrl+2)">Activity</button>
+      </nav>
+    </div>
+    <div class="topbar-end">
+    <div class="jira" data-view="tickets">
+      <span id="jira-state" class="jira-state"></span>
+      <button id="btn-jira" class="btn btn-jira" title="Import your Jira issues">
+        <span class="spin-icon" aria-hidden="true">⟳</span> Sync Jira
+      </button>
+      <button id="btn-add" class="btn btn-primary" title="New ticket (N)">＋ New ticket</button>
+    </div>
+    <div class="jira" data-view="activities" hidden>
+      <button id="btn-log-activity" class="btn btn-primary" title="Log activity (N)">＋ Log activity</button>
+    </div>
+    <button id="btn-theme" class="btn btn-ghost btn-icon" aria-label="Theme"></button>
+    </div>
+  </header>
+
+  <!-- ===== Tickets ===== -->
+  <section class="view" data-view="tickets">
+  <div class="filterbar">
+    <div class="search">
+      <input id="search" type="search" placeholder="Search tickets…" autocomplete="off" />
+      <kbd class="search-kbd">/</kbd>
+    </div>
+    <select id="filter-type" aria-label="Type"></select>
+    <select id="filter-status" aria-label="Status"></select>
+    <select id="filter-source" aria-label="Source"></select>
+    <button id="btn-clear-filters" class="btn btn-ghost" hidden>Clear filters</button>
+    <span class="spacer"></span>
+    <button id="btn-refresh" class="btn btn-ghost btn-icon" title="Refresh (F5)" aria-label="Refresh">⟳</button>
+    <button id="btn-export" class="btn btn-ghost" title="Export to CSV">Export CSV</button>
+  </div>
+
+  <div class="workspace">
+    <main class="table-wrap">
+      <table id="tickets">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" id="check-all" title="Select all (Ctrl+A)" /></th>
+            <th class="sortable col-no" data-sort="ticket_no">Ticket</th>
+            <th class="sortable col-title" data-sort="title">Title</th>
+            <th class="sortable" data-sort="status">Status</th>
+            <th class="sortable" data-sort="type">Type</th>
+            <th class="sortable" data-sort="source">Source</th>
+            <th class="sortable col-time" data-sort="time_spent_minutes" title="Time logged in Jira, sub-tasks included">Time</th>
+            <th class="sortable col-date" data-sort="createdAt">Created</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div id="empty" class="empty" hidden>
+        <p id="empty-title" class="empty-title"></p>
+        <p id="empty-text" class="muted"></p>
+        <div id="empty-actions" class="empty-actions"></div>
+      </div>
+    </main>
+
+    <!-- Details of the selected ticket(s) -->
+    <aside id="panel" class="panel" hidden>
+      <div id="panel-single">
+        <div class="panel-head">
+          <button id="panel-no" class="ticket-no-link"></button>
+          <button id="panel-close" class="btn btn-ghost btn-icon" title="Close (Esc)" aria-label="Close">✕</button>
+        </div>
+        <h2 id="panel-title" class="panel-title"></h2>
+        <dl class="props">
+          <dt>Status</dt>
+          <dd><select id="panel-status" aria-label="Status"></select></dd>
+          <dt>Type</dt><dd id="panel-type"></dd>
+          <dt>Source</dt><dd id="panel-source"></dd>
+          <dt>Time spent</dt><dd id="panel-time"></dd>
+          <dt>Created</dt><dd id="panel-created"></dd>
+        </dl>
+        <div class="panel-actions">
+          <button id="panel-edit" class="btn" title="Edit (E)">Edit</button>
+          <button id="panel-delete" class="btn btn-danger-ghost" title="Delete (Del)">Delete</button>
+        </div>
+        <p id="panel-jira-note" class="hint" hidden>From Jira: the next sync overwrites local changes.</p>
+        <h3 class="section-label">Description</h3>
+        <div id="panel-desc" class="desc"></div>
+      </div>
+      <div id="panel-multi" hidden>
+        <div class="panel-head">
+          <h2 id="panel-multi-title" class="panel-title"></h2>
+          <button id="panel-multi-close" class="btn btn-ghost btn-icon" title="Clear selection (Esc)" aria-label="Clear selection">✕</button>
+        </div>
+        <ul id="panel-multi-list" class="multi-list"></ul>
+        <div class="panel-actions">
+          <button id="panel-multi-export" class="btn">Export selected</button>
+          <button id="panel-multi-delete" class="btn btn-danger-ghost">Delete selected</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+  </section>
+
+  <!-- ===== Activity: work that isn't a ticket ===== -->
+  <section class="view" data-view="activities" hidden>
+    <div class="filterbar">
+      <div class="search">
+        <input id="activity-search" type="search" placeholder="Search activity…" autocomplete="off" />
+        <kbd class="search-kbd">/</kbd>
+      </div>
+      <select id="activity-period" aria-label="Period">
+        <option value="today">Today</option>
+        <option value="week" selected>This week</option>
+        <option value="last_week">Last week</option>
+        <option value="month">This month</option>
+        <option value="last_month">Last month</option>
+        <option value="all">All time</option>
+      </select>
+      <select id="activity-category-filter" aria-label="Category"></select>
+      <button id="activity-clear-filters" class="btn btn-ghost" hidden>Clear filters</button>
+      <span class="spacer"></span>
+      <button id="activity-export" class="btn btn-ghost" title="Export the listed activity to CSV">Export CSV</button>
+    </div>
+    <div id="activity-summary" class="activity-summary"></div>
+    <main class="activity-wrap">
+      <div id="activity-list" class="activity-list"></div>
+      <div id="activity-empty" class="empty" hidden>
+        <p id="activity-empty-title" class="empty-title"></p>
+        <p id="activity-empty-text" class="muted"></p>
+        <div id="activity-empty-actions" class="empty-actions"></div>
+      </div>
+    </main>
+  </section>
+
+  <footer class="statusbar">
+    <span id="count" data-view="tickets"></span>
+    <span id="activity-count" data-view="activities" hidden></span>
+    <span class="shortcuts muted" data-view="tickets">
+      <kbd>/</kbd> search · <kbd>N</kbd> new · <kbd>E</kbd> edit · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Del</kbd> delete · <kbd>Esc</kbd> clear · <kbd>Ctrl</kbd><kbd>2</kbd> activity
+    </span>
+    <span class="shortcuts muted" data-view="activities" hidden>
+      <kbd>/</kbd> search · <kbd>N</kbd> log activity · click an entry to edit · <kbd>Ctrl</kbd><kbd>1</kbd> tickets
+    </span>
+  </footer>
+
+  <!-- Add / edit ticket -->
+  <dialog id="form-dialog">
+    <form id="ticket-form" method="dialog">
+      <h2 id="form-title">New ticket</h2>
+      <div class="field">
+        <label for="f-title">Title</label>
+        <input id="f-title" name="title" required placeholder="What needs doing?" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f-status">Status</label>
+          <select id="f-status" name="status"></select>
+        </div>
+        <div class="field">
+          <label for="f-type">Type</label>
+          <select id="f-type" name="type"></select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f-ticket_no">Ticket No <span class="muted">(optional)</span></label>
+          <input id="f-ticket_no" name="ticket_no" placeholder="e.g. PROJ-1234" />
+        </div>
+        <div class="field">
+          <label for="f-link">Link <span class="muted">(optional)</span></label>
+          <input id="f-link" name="link" type="url" placeholder="https://…" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-description">Description</label>
+        <textarea id="f-description" name="description" rows="6"></textarea>
+      </div>
+      <p id="form-note" class="hint" hidden>This ticket comes from Jira. The next sync overwrites changes to these fields.</p>
+      <div class="dialog-buttons">
+        <span class="muted small">Ctrl+Enter to save</span>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" id="form-submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete confirmation -->
+  <dialog id="delete-dialog">
+    <form method="dialog">
+      <h2 id="delete-title">Delete tickets?</h2>
+      <ul id="delete-list" class="delete-list"></ul>
+      <p id="delete-jira-note" class="hint" hidden>Jira tickets come back on the next sync if they still match.</p>
+      <div class="dialog-buttons">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" id="delete-confirm" class="btn btn-danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Jira sync -->
+  <dialog id="jira-dialog">
+    <form id="jira-form" method="dialog">
+      <h2>Sync from Jira</h2>
+      <p class="muted">Imports issues assigned to you. Existing tickets (same Ticket No) are updated, new ones are added.
+        <span id="jira-auto-note"></span></p>
+      <div class="field">
+        <label for="jira-days">Issues updated in</label>
+        <select id="jira-days">
+          <option value="recent" selected>Changes since last sync</option>
+          <option value="1">Last 24 hours</option>
+          <option value="7">Last 7 days</option>
+          <option value="14">Last 14 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 3 months</option>
+          <option value="180">Last 6 months</option>
+          <option value="365">Last year</option>
+          <option value="date">From a date…</option>
+        </select>
+      </div>
+      <div id="jira-date-row" class="field" hidden>
+        <label for="jira-date">Updated on or after</label>
+        <input type="date" id="jira-date" />
+      </div>
+      <div class="dialog-buttons">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" id="jira-submit" class="btn btn-jira">Sync</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Log / edit activity -->
+  <dialog id="activity-dialog">
+    <form id="activity-form" method="dialog">
+      <h2 id="activity-form-title">Log activity</h2>
+      <div class="field">
+        <label for="a-title">What did you do?</label>
+        <input id="a-title" name="title" required maxlength="300" placeholder="e.g. Sprint planning, reviewed payment PR" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="a-category">Category</label>
+          <input id="a-category" name="category" list="activity-categories" required maxlength="40" placeholder="Meeting" autocomplete="off" />
+          <datalist id="activity-categories"></datalist>
+        </div>
+        <div class="field">
+          <label for="a-date">Date</label>
+          <input id="a-date" name="date" type="date" required />
+        </div>
+        <div class="field">
+          <label for="a-duration">Time spent <span class="muted">(optional)</span></label>
+          <input id="a-duration" name="duration" placeholder="1h 30m, 2d" autocomplete="off"
+            title="Like Jira: 45m, 1h 30m, 1.5h, 2d, 1d 4h, 1w (1d = 8h, 1w = 5d)" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="a-link">Link <span class="muted">(optional)</span></label>
+        <input id="a-link" name="link" type="url" placeholder="https://…" />
+      </div>
+      <div class="field">
+        <label for="a-notes">Notes <span class="muted">(optional)</span></label>
+        <textarea id="a-notes" name="notes" rows="5" placeholder="Outcome, decisions, follow-ups…"></textarea>
+      </div>
+      <div class="dialog-buttons">
+        <button type="button" id="activity-delete" class="btn btn-danger-ghost" hidden>Delete</button>
+        <span class="muted small">Ctrl+Enter to save</span>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" id="activity-submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

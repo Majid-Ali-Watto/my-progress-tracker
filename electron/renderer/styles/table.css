@@ -1,0 +1,52 @@
+/* ---------- Workspace ---------- */
+.workspace { flex: 1; display: flex; min-height: 0; }
+.table-wrap { flex: 1; overflow: auto; position: relative; }
+
+table { width: 100%; border-collapse: separate; border-spacing: 0; }
+thead th {
+  position: sticky; top: 0; z-index: 1; text-align: left; white-space: nowrap;
+  padding: 0 12px; height: 36px; font-size: 12px; font-weight: 600; color: var(--text-2);
+  background: var(--surface-2); border-bottom: 1px solid var(--border);
+}
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--text); }
+th.sortable::after { content: ""; display: inline-block; width: 12px; margin-left: 4px; color: var(--accent); }
+th.sort-asc::after { content: "▲"; font-size: 9px; }
+th.sort-desc::after { content: "▼"; font-size: 9px; }
+th.sort-asc, th.sort-desc { color: var(--text); }
+
+tbody td {
+  padding: 0 12px; height: 40px; border-bottom: 1px solid var(--border);
+  vertical-align: middle; white-space: nowrap; background: var(--surface);
+}
+tbody tr { cursor: default; user-select: none; }
+tbody tr:hover td { background: var(--row-hover); }
+tbody tr.selected td { background: var(--row-selected); }
+tbody tr.focused td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.col-check { width: 40px; padding-right: 0 !important; }
+.col-no { width: 120px; }
+.col-title { width: 50%; }
+.col-date { width: 110px; }
+.col-time { width: 80px; }
+td.time { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+td.title { max-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+td.date { color: var(--text-2); font-size: 13px; }
+
+.ticket-no-link {
+  border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent);
+  font: 500 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.ticket-no-link:hover { text-decoration: underline; }
+.ticket-no-link:disabled { color: var(--text-2); cursor: default; text-decoration: none; }
+.ticket-no-link.has-link::after { content: " ↗"; font-size: 11px; opacity: .7; }
+
+/* ---------- Empty / loading ---------- */
+.empty { text-align: center; padding: 64px 20px; }
+.empty-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.empty p { margin: 0; }
+.empty-actions { margin-top: 16px; display: inline-flex; gap: 8px; }
+.skeleton td::after {
+  content: ""; display: block; height: 10px; border-radius: 5px; background: var(--surface-2);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: .4; } }

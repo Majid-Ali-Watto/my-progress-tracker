@@ -1,0 +1,14 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Ticket } from '../ticket/ticket.entity';
+import { JiraClient } from './jira.client';
+import { JiraSyncRun } from './jira-sync-run.entity';
+import { JiraController } from './jira.controller';
+import { JiraService } from './jira.service';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Ticket, JiraSyncRun])],
+  controllers: [JiraController],
+  providers: [JiraService, JiraClient],
+})
+export class JiraModule {}
