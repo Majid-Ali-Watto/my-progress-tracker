@@ -12,6 +12,7 @@ import { DayOffTools } from './tools/day-off.tools';
 import { HoursTools } from './tools/hours.tools';
 import { JiraTools } from './tools/jira.tools';
 import { TicketTools } from './tools/ticket.tools';
+import { WorkflowPrompts } from './tools/workflow.prompts';
 
 @Module({
   imports: [TicketModule, ActivityModule, DayOffModule, JiraModule],
@@ -25,6 +26,7 @@ import { TicketTools } from './tools/ticket.tools';
     DayOffTools,
     HoursTools,
     JiraTools,
+    WorkflowPrompts,
   ],
 })
 export class McpModule {}

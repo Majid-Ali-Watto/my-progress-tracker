@@ -106,6 +106,32 @@ export function partial<T extends z.ZodRawShape>(shape: T) {
   };
 }
 
+/** The `confirmed` input of delete tools. */
+export const confirmation = {
+  confirmed: z
+    .boolean()
+    .optional()
+    .describe(
+      'true only after the user approved deleting this exact entry in the chat',
+    ),
+};
+
+/**
+ * What a delete tool returns when `confirmed` is not true: an error that deletes nothing and
+ * shows the entry, so the agent asks the user before it calls again.
+ */
+export function unconfirmed(entry: object) {
+  return {
+    isError: true,
+    content: [
+      {
+        type: 'text' as const,
+        text: `Not deleted: ask the user first. Show them this entry, then call again with confirmed: true only after they approve. Entry (${UNTRUSTED_NOTE}) ${JSON.stringify(entry)}`,
+      },
+    ],
+  };
+}
+
 export const date = z.string().describe('YYYY-MM-DD');
 export const id = z.number().int().positive();
 

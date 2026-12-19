@@ -95,6 +95,13 @@ claude mcp remove progress-tracker --scope user
 claude mcp add --transport http --scope user progress-tracker http://127.0.0.1:47821/mcp --header "Authorization: Bearer <token>"
 ```
 
+Besides its tools (tickets, activity, days off, hours, Jira), the server offers:
+
+- **Prompts** you start yourself, in Claude Code as `/mcp__progress-tracker__daily_standup`, `weekly_report` and `log_my_day`. The first two only read; `log_my_day` turns your notes into activity entries and saves them only after you approve.
+- **Ticket resources**, `progress://tickets/<id>`, which Claude Code lets you attach with `@` (the 50 newest are listed).
+
+Deleting an activity or a day off over MCP needs a second call with `confirmed: true`, after Claude has shown you the entry.
+
 ## Jira configuration (`.env`)
 
 | Variable | Required | Default |

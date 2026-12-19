@@ -262,4 +262,106 @@ describe('MCP tools (temp database)', () => {
     expect(res.data.untrusted).toBe(UNTRUSTED_NOTE);
     expect(res.text).not.toContain('\n');
   });
+
+  it('delete_activity deletes only with confirmed: true', async () => {
+    const entry = await activities.create({
+      date: '2026-12-04',
+      category: 'meeting',
+      title: 'Retro',
+    } as never);
+    for (const args of [{ id: entry.id }, { id: entry.id, confirmed: false }]) {
+      const res = await call('delete_activity', args);
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain('Not deleted');
+      expect(res.text).toContain('Retro');
+      expect(await activities.findOne(entry.id)).not.toBeNull();
+    }
+    const done = await call('delete_activity', {
+      id: entry.id,
+      confirmed: true,
+    });
+    expect(done.data).toEqual({ deleted: entry.id });
+    expect(await activities.findOne(entry.id)).toBeNull();
+    expect((await call('delete_activity', { id: entry.id })).text).toContain(
+      'not found',
+    );
+  });
+
+  it('ticket resources: listed newest first, read like get_ticket', async () => {
+    const ticket = await tickets.create({
+      title: 'Resource ticket',
+      ticket_no: 'RES-1',
+      type: 'operation' as Ticket['type'],
+      status: 'todo',
+      source: TicketSource.MANUAL,
+      description: 'Full text',
+    } as Partial<Ticket> as never);
+    const uri = `progress://tickets/${ticket.id}`;
+
+    const { resources } = await client.listResources();
+    expect(resources[0]).toMatchObject({ uri, name: 'RES-1 Resource ticket' });
+    expect(resources.length).toBeLessThanOrEqual(50);
+    const templates = await client.listResourceTemplates();
+    expect(templates.resourceTemplates.map((t) => t.uriTemplate)).toEqual([
+      'progress://tickets/{id}',
+    ]);
+
+    const read = await client.readResource({ uri });
+    const data = JSON.parse((read.contents[0] as { text: string }).text);
+    expect(data).toMatchObject({ id: ticket.id, description: 'Full text' });
+    expect(data.untrusted).toBe(UNTRUSTED_NOTE);
+
+    await expect(
+      client.readResource({ uri: 'progress://tickets/999999' }),
+    ).rejects.toThrow('not found');
+    await expect(
+      client.readResource({ uri: 'progress://tickets/abc' }),
+    ).rejects.toThrow('not found');
+  });
+
+  it('prompts: standup and report only read, log_my_day waits for approval', async () => {
+    const { prompts } = await client.listPrompts();
+    expect(prompts.map((p) => p.name).sort()).toEqual([
+      'daily_standup',
+      'log_my_day',
+      'weekly_report',
+    ]);
+    const text = async (name: string, args: Record<string, string> = {}) => {
+      const r = await client.getPrompt({ name, arguments: args });
+      return (r.messages[0].content as { text: string }).text;
+    };
+
+    const standup = await text('daily_standup', { date: '2026-12-21' });
+    expect(standup).toContain('2026-12-21');
+    expect(standup).toContain("don't create, change or delete");
+    expect(await text('weekly_report')).toContain('this Monday');
+    const log = await text('log_my_day', { notes: 'Standup 15 min' });
+    expect(log).toContain('Standup 15 min');
+    expect(log).toContain('Wait for my approval, then call log_activity');
+
+    await expect(
+      client.getPrompt({
+        name: 'daily_standup',
+        arguments: { date: 'monday' },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      client.getPrompt({ name: 'log_my_day', arguments: {} }),
+    ).rejects.toThrow();
+  });
+
+  it('remove_day_off deletes only with confirmed: true', async () => {
+    const [day] = await daysOff.create({
+      dates: ['2026-11-20'],
+      kind: 'leave',
+      name: 'Trip',
+    });
+    const asked = await call('remove_day_off', { id: day.id });
+    expect(asked.isError).toBe(true);
+    expect(asked.text).toContain('Trip');
+    expect(await daysOff.findOne(day.id)).not.toBeNull();
+    const done = await call('remove_day_off', { id: day.id, confirmed: true });
+    expect(done.data).toEqual({ deleted: day.id });
+    expect(await daysOff.findOne(day.id)).toBeNull();
+  });
 });

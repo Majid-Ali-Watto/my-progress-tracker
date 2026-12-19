@@ -33,6 +33,10 @@ export class DayOffService {
       .getMany();
   }
 
+  findOne(id: number): Promise<DayOff | null> {
+    return this.repo.findOneBy({ id });
+  }
+
   async remove(id: number): Promise<void> {
     const { affected } = await this.repo.delete(id);
     if (!affected) throw new NotFoundException(`Day off ${id} not found`);

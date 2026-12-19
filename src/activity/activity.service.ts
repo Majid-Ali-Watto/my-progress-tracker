@@ -94,6 +94,10 @@ export class ActivityService {
     return this.repo.save(this.repo.merge(activity, dto));
   }
 
+  findOne(id: number): Promise<Activity | null> {
+    return this.repo.findOneBy({ id });
+  }
+
   async remove(id: number): Promise<void> {
     const { affected } = await this.repo.delete(id);
     if (!affected) throw new NotFoundException(`Activity ${id} not found`);
