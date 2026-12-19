@@ -6,10 +6,19 @@ import {
   OnApplicationShutdown,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import {
+  Between,
+  FindOptionsWhere,
+  IsNull,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+  Repository,
+} from 'typeorm';
 import { Ticket, TicketSource, TicketType } from '../ticket/ticket.entity';
 import { TicketStatus, toStatusKey } from '../ticket/ticket-status';
 import { adfToText } from './adf.util';
+import { SyncJiraDto } from './dto/sync-jira.dto';
 import { JiraClient } from './jira.client';
 import {
   DEFAULT_SYNC_DAYS,
@@ -18,6 +27,7 @@ import {
   readJiraConfig,
 } from './jira.config';
 import { JiraSyncRun, SyncTrigger } from './jira-sync-run.entity';
+import { JiraWorklog } from './jira-worklog.entity';
 import { JiraIssue, JiraSyncResult } from './jira.types';
 
 const STATUS_CACHE_MS = 10 * 60_000;
@@ -25,6 +35,8 @@ const DAY_MS = 24 * 60 * 60_000;
 const MAX_DAYS = 365;
 /** Delay before the first background sync, so startup stays fast. */
 const FIRST_AUTO_SYNC_MS = 15_000;
+/** Parallel worklog requests per sync. */
+const WORKLOG_CONCURRENCY = 4;
 
 @Injectable()
 export class JiraService
@@ -43,6 +55,8 @@ export class JiraService
     private readonly repo: Repository<Ticket>,
     @InjectRepository(JiraSyncRun)
     private readonly runs: Repository<JiraSyncRun>,
+    @InjectRepository(JiraWorklog)
+    private readonly worklogs: Repository<JiraWorklog>,
     private readonly jira: JiraClient,
   ) {}
 
@@ -156,6 +170,21 @@ export class JiraService
     return this.sync(period, trigger, true);
   }
 
+  /**
+   * A sync someone asked for (POST /jira/sync, the sync_jira MCP tool): `days` back or
+   * `since` a date, never both. With neither, everything changed since the last sync.
+   */
+  syncRequested({ days, since }: SyncJiraDto): Promise<JiraSyncResult> {
+    if (days !== undefined && since !== undefined) {
+      throw new BadRequestException('Send either days or since, not both');
+    }
+    if (since !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(since)) {
+      throw new BadRequestException('since must be a date like 2026-11-01');
+    }
+    const period = since ?? days;
+    return period === undefined ? this.syncRecent('manual') : this.sync(period);
+  }
+
   /** period: number of days back, or a YYYY-MM-DD date to sync from. */
   sync(
     period: number | string = DEFAULT_SYNC_DAYS,
@@ -208,11 +237,20 @@ export class JiraService
     }
   }
 
+  /** The user's own worklogs between two days (inclusive), oldest first. */
+  listWorklogs(from?: string, to?: string) {
+    const where: FindOptionsWhere<JiraWorklog> = {};
+    if (from && to) where.date = Between(from, to);
+    else if (from) where.date = MoreThanOrEqual(from);
+    else if (to) where.date = LessThanOrEqual(to);
+    return this.worklogs.find({ where, order: { date: 'ASC', id: 'ASC' } });
+  }
+
   private async importIssues(
     cfg: JiraConfig,
     jqlPeriod: string,
   ): Promise<JiraSyncResult> {
-    await this.jira.verifyAuth();
+    const me = await this.jira.verifyAuth();
     const from = jqlPeriod.startsWith('-') ? jqlPeriod : `"${jqlPeriod}"`;
     const issues = await this.jira.searchIssues(
       `(${cfg.filter}) AND updated >= ${from} ORDER BY updated DESC`,
@@ -244,8 +282,61 @@ export class JiraService
       }
     }
 
+    result.worklogIssues = await this.importWorklogs(me.accountId, from);
     this.statusCache = undefined; // new projects may have been imported
     return result;
+  }
+
+  /**
+   * Refreshes the user's worklogs on every issue they logged time on that changed in the
+   * period (adding or deleting a worklog updates the issue), on any project or assignee.
+   * The first run after worklogs were introduced looks back a full year.
+   */
+  private async importWorklogs(accountId: string, from: string) {
+    const synced = await this.runs.exists({
+      where: { worklogIssues: Not(IsNull()), error: IsNull() },
+    });
+    const since = synced ? from : `-${MAX_DAYS}d`;
+    const issues = await this.jira.searchIssues(
+      `worklogAuthor = currentUser() AND updated >= ${since} ORDER BY updated DESC`,
+      ['summary', 'parent'],
+    );
+
+    // Fetch in parallel; write one issue at a time (SQLite has one connection, so
+    // concurrent transactions would collide on savepoints).
+    const fetched = new Map<string, JiraWorklog[]>();
+    const queue = [...issues];
+    const worker = async () => {
+      for (let issue = queue.shift(); issue; issue = queue.shift()) {
+        const title = issue.fields.summary ?? issue.key;
+        const parent = (issue.fields.parent as { key?: string } | undefined)
+          ?.key;
+        const mine = (await this.jira.issueWorklogs(issue.key)).filter(
+          (w) => w.author?.accountId === accountId && w.timeSpentSeconds > 0,
+        );
+        fetched.set(
+          issue.key,
+          mine.map((w) => ({
+            id: String(w.id),
+            issue_key: issue.key,
+            issue_title: title,
+            parent_key: parent ?? null,
+            // The author's local day, as Jira shows it
+            date: w.started.slice(0, 10),
+            minutes: Math.round(w.timeSpentSeconds / 60),
+          })),
+        );
+      }
+    };
+    await Promise.all(Array.from({ length: WORKLOG_CONCURRENCY }, worker));
+
+    await this.worklogs.manager.transaction(async (tx) => {
+      for (const [key, rows] of fetched) {
+        await tx.delete(JiraWorklog, { issue_key: key });
+        if (rows.length) await tx.insert(JiraWorklog, rows);
+      }
+    });
+    return issues.length;
   }
 
   private lastIncremental() {

@@ -78,6 +78,23 @@ electron/renderer/   UI: index.html, styles/, js/ (plain ES modules, no framewor
 
 More detail for contributors (and Claude Code) is in `CLAUDE.md`, `src/CLAUDE.md` and `electron/CLAUDE.md`.
 
+## AI tools (MCP)
+
+The API serves MCP at `http://127.0.0.1:47821/mcp`. Every request needs the access token, sent as `Authorization: Bearer <token>`. The API creates the token in `.mcp-token` in the repo root on first start (mode 0600, git-ignored). Open **AI tools** in the app to see the URL and token and copy ready-made configs. Regenerating the token there stops the old one working at once.
+
+Connect Claude Code (replace `<token>` with the token from the dialog):
+
+```bash
+claude mcp add --transport http --scope user progress-tracker http://127.0.0.1:47821/mcp --header "Authorization: Bearer <token>"
+```
+
+If you registered it before the token existed, remove the old entry first, then add it again:
+
+```bash
+claude mcp remove progress-tracker --scope user
+claude mcp add --transport http --scope user progress-tracker http://127.0.0.1:47821/mcp --header "Authorization: Bearer <token>"
+```
+
 ## Jira configuration (`.env`)
 
 | Variable | Required | Default |
@@ -118,3 +135,14 @@ A status name with no mapping falls back to its Jira category: to do → `todo`,
 npm run start:dev   # API only, watch mode
 npm test
 ```
+
+## Author and contact
+
+**Majid Ali**, Full Stack Web Developer (Islamabad, Pakistan).
+
+- Email: [majidaliqau@gmail.com](mailto:majidaliqau@gmail.com)
+- Portfolio: [majidev.netlify.app](https://majidev.netlify.app)
+- LinkedIn: [majid-ali-074b97245](https://www.linkedin.com/in/majid-ali-074b97245/)
+- GitHub: [@Majid-Ali-Watto](https://github.com/Majid-Ali-Watto)
+
+Bug reports and ideas: [open an issue](https://github.com/Majid-Ali-Watto/my-progress-tracker/issues).

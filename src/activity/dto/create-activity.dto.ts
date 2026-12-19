@@ -11,7 +11,10 @@ import {
 } from 'class-validator';
 import { CATEGORY_PATTERN } from '../activity-category';
 
+/** 4 weeks of Jira-style 8-hour days. */
+export const MAX_DURATION_MINUTES = 4 * 5 * 8 * 60;
 export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export class CreateActivityDto {
   @Matches(DATE_PATTERN, { message: 'date must be YYYY-MM-DD' })
@@ -32,7 +35,7 @@ export class CreateActivityDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(4 * 5 * 8 * 60)
+  @Max(MAX_DURATION_MINUTES)
   duration_minutes?: number | null;
 
   @IsOptional()
@@ -44,4 +47,15 @@ export class CreateActivityDto {
   @IsString()
   @MaxLength(2_000)
   link?: string;
+
+  /** Meetings only: Google Meet, Zoom, Teams, phone… (null clears it). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  platform?: string | null;
+
+  /** Meetings only: when it started, HH:MM local time (null clears it). */
+  @IsOptional()
+  @Matches(TIME_PATTERN, { message: 'start_time must be HH:MM' })
+  start_time?: string | null;
 }

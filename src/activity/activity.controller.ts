@@ -13,6 +13,7 @@ import {
 import { ActivityService } from './activity.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { FilterActivityDto } from './dto/filter-activity.dto';
+import { ImportMeetDto } from './dto/import-meet.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
 
 @Controller('activities')
@@ -32,6 +33,12 @@ export class ActivityController {
   @Post()
   create(@Body() dto: CreateActivityDto) {
     return this.activityService.create(dto);
+  }
+
+  /** Import Google Takeout's Meet history (`conference_history_records.csv`). */
+  @Post('import/meet')
+  importMeet(@Body() dto: ImportMeetDto) {
+    return this.activityService.importMeet(dto.csv);
   }
 
   @Patch(':id')

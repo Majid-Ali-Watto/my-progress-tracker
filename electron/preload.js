@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('desktop', {
   saveCsv: (content, name) => ipcRenderer.invoke('csv:save', content, name),
   getTheme: () => ipcRenderer.invoke('theme:get'),
   setTheme: (theme) => ipcRenderer.invoke('theme:set', theme),
+  /** The MCP access token (for the AI tools dialog) and a way to replace it */
+  getMcpToken: () => ipcRenderer.invoke('mcp:token'),
+  regenerateMcpToken: () => ipcRenderer.invoke('mcp:regenerate'),
   onThemeChange: (fn) => listen('theme:changed', fn),
   /** Actions from the tray menu: 'reload' | 'log-activity' */
   onCommand: (fn) => listen('app:command', fn),

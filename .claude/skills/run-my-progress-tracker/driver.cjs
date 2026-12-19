@@ -74,6 +74,11 @@ async function apiRequest(method = 'GET', p, body) {
 }
 ipcMain.handle('api:request', (_e, { method, path: p, body }) => apiRequest(method, p, body));
 ipcMain.handle('shell:open', (_e, url) => log(`[openExternal] ${url}`));
+// The driver's API runs in WORK_DIR, so its token file is there too.
+const driverTokenFile = path.join(WORK_DIR, '.mcp-token');
+const { getMcpToken, regenerateMcpToken } = require(path.join(ROOT, 'electron/main/mcp-token.js'));
+ipcMain.handle('mcp:token', () => getMcpToken(driverTokenFile));
+ipcMain.handle('mcp:regenerate', () => regenerateMcpToken(driverTokenFile));
 ipcMain.handle('theme:get', () => nativeTheme.themeSource);
 ipcMain.handle('theme:set', (e, theme) => {
   nativeTheme.themeSource = theme;

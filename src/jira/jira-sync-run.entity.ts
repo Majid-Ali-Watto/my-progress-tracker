@@ -38,6 +38,10 @@ export class JiraSyncRun {
   @Column({ type: 'integer', default: 0 })
   updated: number;
 
+  /** Issues whose worklogs were refreshed; null for runs before worklogs were synced. */
+  @Column({ type: 'integer', nullable: true })
+  worklogIssues: number | null;
+
   /** Set when the run failed. */
   @Column({ type: 'text', nullable: true })
   error: string | null;

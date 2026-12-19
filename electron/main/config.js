@@ -14,6 +14,8 @@ module.exports = {
   ROOT,
   PORT,
   API_BASE: `http://127.0.0.1:${PORT}`,
+  /** Bearer token for /mcp; the API reads the same file from its working directory (the repo root). */
+  MCP_TOKEN_FILE: path.join(ROOT, '.mcp-token'),
   /** What GET /health must report for the API on PORT to count as ours (src/app.controller.ts). */
   APP_ID: 'my-progress-tracker',
   APP_TITLE: 'Progress Tracker',

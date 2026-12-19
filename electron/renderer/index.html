@@ -14,6 +14,7 @@
       <nav class="tabs" aria-label="Sections">
         <button class="tab" data-view-tab="tickets" title="Tickets (Ctrl+1)">Tickets</button>
         <button class="tab" data-view-tab="activities" title="Activity: meetings, reviews, learning… (Ctrl+2)">Activity</button>
+        <button class="tab" data-view-tab="hours" title="Hours needed vs spent (Ctrl+3)">Hours</button>
       </nav>
     </div>
     <div class="topbar-end">
@@ -27,6 +28,7 @@
     <div class="jira" data-view="activities" hidden>
       <button id="btn-log-activity" class="btn btn-primary" title="Log activity (N)">＋ Log activity</button>
     </div>
+    <button id="btn-ai-tools" class="btn btn-ghost" title="Connect AI tools (Claude, Cursor…) over MCP to read and add your data">AI tools</button>
     <button id="btn-theme" class="btn btn-ghost btn-icon" aria-label="Theme"></button>
     </div>
   </header>
@@ -41,8 +43,40 @@
     <select id="filter-type" aria-label="Type"></select>
     <select id="filter-status" aria-label="Status"></select>
     <select id="filter-source" aria-label="Source"></select>
+    <div class="date-range" id="filter-period-range">
+      <select id="filter-period" class="range-period" aria-label="Created date" title="Created date">
+        <option value="all">Any date</option>
+        <option value="24h">Last 24 hours</option>
+        <option value="today">Today</option>
+        <option value="yesterday">Yesterday</option>
+        <option value="week">This week</option>
+        <option value="last_week">Last week</option>
+        <option value="month">This month</option>
+        <option value="last_month">Last month</option>
+        <option value="year">This year</option>
+        <option value="last">Last…</option>
+        <option value="custom">Custom range…</option>
+      </select>
+      <span class="range-last" hidden>
+        <input type="number" class="range-n" min="1" max="999" aria-label="How many" />
+        <select class="range-unit" aria-label="Unit">
+          <option value="hours">hours</option>
+          <option value="days">days</option>
+          <option value="weeks">weeks</option>
+          <option value="months">months</option>
+        </select>
+      </span>
+      <span class="range-custom" hidden>
+        <input type="date" class="range-from" aria-label="From" title="From (inclusive)" />
+        <span class="muted">–</span>
+        <input type="date" class="range-to" aria-label="To" title="To (inclusive)" />
+      </span>
+    </div>
     <button id="btn-clear-filters" class="btn btn-ghost" hidden>Clear filters</button>
     <span class="spacer"></span>
+    <label class="check-label" title="Also show time totals as plain hours (1d = 8h, 1w = 5d)">
+      <input type="checkbox" class="show-hours" id="tickets-show-hours" /> Total in hours
+    </label>
     <button id="btn-refresh" class="btn btn-ghost btn-icon" title="Refresh (F5)" aria-label="Refresh">⟳</button>
     <button id="btn-export" class="btn btn-ghost" title="Export to CSV">Export CSV</button>
   </div>
@@ -117,17 +151,41 @@
         <input id="activity-search" type="search" placeholder="Search activity…" autocomplete="off" />
         <kbd class="search-kbd">/</kbd>
       </div>
-      <select id="activity-period" aria-label="Period">
-        <option value="today">Today</option>
-        <option value="week" selected>This week</option>
-        <option value="last_week">Last week</option>
-        <option value="month">This month</option>
-        <option value="last_month">Last month</option>
-        <option value="all">All time</option>
-      </select>
+      <div class="date-range" id="activity-period-range">
+        <select id="activity-period" class="range-period" aria-label="Period" title="Period">
+          <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="week">This week</option>
+          <option value="last_week">Last week</option>
+          <option value="month">This month</option>
+          <option value="last_month">Last month</option>
+          <option value="year">This year</option>
+          <option value="all">All time</option>
+          <option value="last">Last…</option>
+          <option value="custom">Custom range…</option>
+        </select>
+        <span class="range-last" hidden>
+          <input type="number" class="range-n" min="1" max="999" aria-label="How many" />
+          <select class="range-unit" aria-label="Unit">
+            <option value="days">days</option>
+            <option value="weeks">weeks</option>
+            <option value="months">months</option>
+          </select>
+        </span>
+        <span class="range-custom" hidden>
+          <input type="date" class="range-from" aria-label="From" title="From (inclusive)" />
+          <span class="muted">–</span>
+          <input type="date" class="range-to" aria-label="To" title="To (inclusive)" />
+        </span>
+      </div>
       <select id="activity-category-filter" aria-label="Category"></select>
       <button id="activity-clear-filters" class="btn btn-ghost" hidden>Clear filters</button>
       <span class="spacer"></span>
+      <label class="check-label" title="Also show time totals as plain hours (1d = 8h, 1w = 5d)">
+        <input type="checkbox" class="show-hours" id="activity-show-hours" /> Total in hours
+      </label>
+      <button id="activity-import-meet" class="btn btn-ghost" title="Import your Google Meet history: pick conference_history_records.csv from a Google Takeout export">Import Meet history</button>
+      <input id="activity-import-file" type="file" accept=".csv,text/csv" hidden />
       <button id="activity-export" class="btn btn-ghost" title="Export the listed activity to CSV">Export CSV</button>
     </div>
     <div id="activity-summary" class="activity-summary"></div>
@@ -141,14 +199,85 @@
     </main>
   </section>
 
+  <!-- ===== Hours: target vs time spent ===== -->
+  <section class="view" data-view="hours" hidden>
+    <div class="filterbar">
+      <label class="field-inline" title="Hours you need to work on each working day">
+        Daily hours
+        <input type="number" id="hours-daily" min="0.5" max="24" step="0.5" />
+      </label>
+      <div class="field-inline" title="Days that count as working days">
+        Working days
+        <div id="hours-workdays" class="day-toggles"></div>
+      </div>
+      <button id="hours-days-off" class="btn btn-ghost" title="Add leaves and holidays (they take the day's target to 0)">Leaves &amp; holidays</button>
+      <div class="date-range" id="hours-period-range">
+        <select id="hours-period" class="range-period" aria-label="Range" title="Range">
+          <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="week">This week</option>
+          <option value="last_week">Last week</option>
+          <option value="month">This month</option>
+          <option value="last_month">Last month</option>
+          <option value="year">This year</option>
+          <option value="last">Last…</option>
+          <option value="custom">Custom range…</option>
+        </select>
+        <span class="range-last" hidden>
+          <input type="number" class="range-n" min="1" max="999" aria-label="How many" />
+          <select class="range-unit" aria-label="Unit">
+            <option value="days">days</option>
+            <option value="weeks">weeks</option>
+            <option value="months">months</option>
+          </select>
+        </span>
+        <span class="range-custom" hidden>
+          <input type="date" class="range-from" aria-label="From" title="From (inclusive)" />
+          <span class="muted">–</span>
+          <input type="date" class="range-to" aria-label="To" title="To (inclusive)" />
+        </span>
+      </div>
+    </div>
+    <main class="hours-wrap">
+      <div class="hours-content">
+        <div id="hours-summary" class="hours-summary"></div>
+        <div class="hours-progress">
+          <div class="hours-progress-track"><div id="hours-progress-bar" class="hours-progress-bar"></div></div>
+          <span id="hours-progress-label" class="muted"></span>
+        </div>
+        <table id="hours-table" class="hours-table">
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th class="num">Needed</th>
+              <th class="num" title="Your Jira worklogs on that day (hover a value for the issues)">Tickets</th>
+              <th class="num" title="Time in meetings (the Meeting category of the Activity tab)">Meetings</th>
+              <th class="num" title="Other Activity entries">Activity</th>
+              <th class="num">Spent</th>
+              <th class="num" title="Spent minus needed">Balance</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="hours-empty" class="muted hours-empty" hidden>No days to show yet in this range.</p>
+        <p class="muted hours-note">Ticket time comes from your own Jira worklogs, by the day you logged them (updated by each Jira sync). Meeting and activity time come from the Activity tab (meetings are entries in the Meeting category; use Import Meet history there to add your Google Meet calls).</p>
+      </div>
+    </main>
+  </section>
+
   <footer class="statusbar">
     <span id="count" data-view="tickets"></span>
     <span id="activity-count" data-view="activities" hidden></span>
+    <span id="hours-count" data-view="hours" hidden></span>
+    <span id="grand-total" class="grand-total"></span>
     <span class="shortcuts muted" data-view="tickets">
       <kbd>/</kbd> search · <kbd>N</kbd> new · <kbd>E</kbd> edit · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Del</kbd> delete · <kbd>Esc</kbd> clear · <kbd>Ctrl</kbd><kbd>2</kbd> activity
     </span>
     <span class="shortcuts muted" data-view="activities" hidden>
-      <kbd>/</kbd> search · <kbd>N</kbd> log activity · click an entry to edit · <kbd>Ctrl</kbd><kbd>1</kbd> tickets
+      <kbd>/</kbd> search · <kbd>N</kbd> log activity · click an entry to edit · <kbd>Ctrl</kbd><kbd>1</kbd> tickets · <kbd>Ctrl</kbd><kbd>3</kbd> hours
+    </span>
+    <span class="shortcuts muted" data-view="hours" hidden>
+      <kbd>Ctrl</kbd><kbd>1</kbd> tickets · <kbd>Ctrl</kbd><kbd>2</kbd> activity · <kbd>F5</kbd> refresh
     </span>
   </footer>
 
@@ -261,6 +390,20 @@
             title="Like Jira: 45m, 1h 30m, 1.5h, 2d, 1d 4h, 1w (1d = 8h, 1w = 5d)" />
         </div>
       </div>
+      <div class="field-row" id="a-meeting-fields" hidden>
+        <div class="field">
+          <label for="a-platform">Platform <span class="muted">(optional)</span></label>
+          <input id="a-platform" name="platform" list="activity-platforms" maxlength="60" placeholder="Google Meet, Zoom, Teams…" autocomplete="off" />
+          <datalist id="activity-platforms">
+            <option value="Google Meet"></option><option value="Zoom"></option><option value="Microsoft Teams"></option>
+            <option value="Slack huddle"></option><option value="Phone call"></option><option value="In person"></option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="a-start">Started at <span class="muted">(optional)</span></label>
+          <input id="a-start" name="start_time" type="time" />
+        </div>
+      </div>
       <div class="field">
         <label for="a-link">Link <span class="muted">(optional)</span></label>
         <input id="a-link" name="link" type="url" placeholder="https://…" />
@@ -274,6 +417,71 @@
         <span class="muted small">Ctrl+Enter to save</span>
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" id="activity-submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Leaves and holidays -->
+  <dialog id="daysoff-dialog">
+    <form id="daysoff-form" method="dialog">
+      <h2>Leaves &amp; holidays</h2>
+      <div class="field-row">
+        <div class="field">
+          <label for="do-kind">Type</label>
+          <select id="do-kind"><option value="leave">Leave</option><option value="holiday">Holiday</option></select>
+        </div>
+        <div class="field">
+          <label for="do-from">From</label>
+          <input id="do-from" type="date" required />
+        </div>
+        <div class="field">
+          <label for="do-to">To</label>
+          <input id="do-to" type="date" required />
+        </div>
+      </div>
+      <div class="field">
+        <label for="do-name">Name <span class="muted">(optional)</span></label>
+        <input id="do-name" maxlength="100" placeholder="e.g. Eid, family trip" autocomplete="off" />
+      </div>
+      <p class="muted small">For a range, days that aren't working days are skipped. Time you log on a day off still counts as spent.</p>
+      <div class="dialog-buttons">
+        <button type="button" class="btn" data-close>Close</button>
+        <button type="submit" id="daysoff-add" class="btn btn-primary">Add</button>
+      </div>
+      <h3 class="daysoff-heading">Your days off</h3>
+      <ul id="daysoff-list" class="daysoff-list"></ul>
+      <p id="daysoff-empty" class="muted small" hidden>None yet.</p>
+    </form>
+  </dialog>
+
+  <!-- Connect AI tools (MCP) -->
+  <dialog id="ai-dialog">
+    <form method="dialog">
+      <h2>Connect AI tools</h2>
+      <p class="muted">Any AI tool that supports MCP can read and add your tickets, activity and meetings, leaves and holidays, and hours while this app is running. Changes show up here within a few seconds.</p>
+      <div class="field">
+        <label for="ai-url">MCP server URL (Streamable HTTP)</label>
+        <div class="copy-row"><input id="ai-url" readonly /><button type="button" class="btn" data-copy="#ai-url">Copy</button></div>
+      </div>
+      <div class="field">
+        <label for="ai-token">Access token (sent as <code>Authorization: Bearer</code>)</label>
+        <div class="copy-row"><input id="ai-token" readonly /><button type="button" class="btn" data-copy="#ai-token">Copy</button><button type="button" class="btn" id="ai-regenerate">Regenerate</button></div>
+      </div>
+      <div class="field">
+        <label for="ai-claude-code">Claude Code</label>
+        <div class="copy-row"><input id="ai-claude-code" readonly /><button type="button" class="btn" data-copy="#ai-claude-code">Copy</button></div>
+      </div>
+      <div class="field">
+        <label for="ai-http-json">Other tools that connect over HTTP (JSON config with headers)</label>
+        <div class="copy-row"><textarea id="ai-http-json" rows="9" readonly></textarea><button type="button" class="btn" data-copy="#ai-http-json">Copy</button></div>
+      </div>
+      <div class="field">
+        <label for="ai-stdio">Tools that only run local commands (e.g. Claude Desktop's config file)</label>
+        <div class="copy-row"><textarea id="ai-stdio" rows="10" readonly></textarea><button type="button" class="btn" data-copy="#ai-stdio">Copy</button></div>
+      </div>
+      <p class="muted small">Only programs on this computer can connect, and every request needs the token above; browsers are refused. Regenerating the token stops the old one working at once, so update the configs that use it. Try: "Log a 30 minute Zoom meeting today called Design review", or "How many hours did I spend in meetings this month?"</p>
+      <div class="dialog-buttons">
+        <button type="button" class="btn btn-primary" data-close>Done</button>
       </div>
     </form>
   </dialog>

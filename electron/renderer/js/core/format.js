@@ -131,6 +131,21 @@ export function formatDuration(minutes) {
   return parts.join(' ');
 }
 
+/** Plain hours: 90 -> "1.5h", 1200 -> "20h", null -> "0h" */
+export function formatHours(minutes) {
+  return `${Math.round(((minutes || 0) / 60) * 10) / 10}h`;
+}
+
+/** Jira-style total, plus plain hours when asked and it spans days: "2d 4h (20h)". 0 -> `empty`. */
+export function formatTotal(minutes, showHours, empty = '') {
+  const text = formatDuration(minutes);
+  if (!text) return empty;
+  return showHours && minutes >= MINUTES_PER.d ? `${text} (${formatHours(minutes)})` : text;
+}
+
+/** Sum of a time field over a list. */
+export const sumMinutes = (items, key) => items.reduce((total, x) => total + (x[key] || 0), 0);
+
 /** 'YYYY-MM-DD' -> local Date at midnight. */
 export function dateFromKey(key) {
   const [y, m, d] = key.split('-').map(Number);
@@ -153,23 +168,89 @@ export function dayLabel(key) {
   };
 }
 
-/** Inclusive { from, to } (YYYY-MM-DD) for a period; weeks start on Monday. 'all' -> {} */
-export function periodRange(period, now = new Date()) {
-  const day = (y, m, d) => isoDate(new Date(y, m, d));
+/**
+ * A date filter, shared by both sections:
+ *   { period, n, unit, from, to }
+ *   period: 'all' | 'today' | 'yesterday' | 'week' | 'last_week' | 'month' | 'last_month' | 'year' | '24h'
+ *           | 'last' (the last `n` hours / days / weeks / months, today included)
+ *           | 'custom' (`from` to `to`, YYYY-MM-DD, inclusive, either may be empty)
+ */
+export const defaultDateFilter = (period = 'all') => ({ period, n: '7', unit: 'days', from: '', to: '' });
+
+const RANGE_UNITS = { hours: 'hour', days: 'day', weeks: 'week', months: 'month' };
+const lastCount = (n) => Math.min(999, Math.max(1, Math.floor(Number(n)) || 1));
+
+/** { start, end } as local Dates, end exclusive; a missing side is unbounded. Weeks start on Monday. */
+export function periodBounds({ period, n, unit, from, to } = {}, now = new Date()) {
   const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
+  const at = (yy, mm, dd) => new Date(yy, mm, dd);
   const monday = d - ((now.getDay() + 6) % 7);
   switch (period) {
     case 'today':
-      return { from: day(y, m, d), to: day(y, m, d) };
+      return { start: at(y, m, d), end: at(y, m, d + 1) };
+    case 'yesterday':
+      return { start: at(y, m, d - 1), end: at(y, m, d) };
     case 'week':
-      return { from: day(y, m, monday), to: day(y, m, monday + 6) };
+      return { start: at(y, m, monday), end: at(y, m, monday + 7) };
     case 'last_week':
-      return { from: day(y, m, monday - 7), to: day(y, m, monday - 1) };
+      return { start: at(y, m, monday - 7), end: at(y, m, monday) };
     case 'month':
-      return { from: day(y, m, 1), to: day(y, m + 1, 0) };
+      return { start: at(y, m, 1), end: at(y, m + 1, 1) };
     case 'last_month':
-      return { from: day(y, m - 1, 1), to: day(y, m, 0) };
+      return { start: at(y, m - 1, 1), end: at(y, m, 1) };
+    case 'year':
+      return { start: at(y, 0, 1), end: at(y + 1, 0, 1) };
+    case '24h':
+      return { start: new Date(now.getTime() - 24 * 3_600_000) };
+    case 'last': {
+      const count = lastCount(n);
+      if (unit === 'hours') return { start: new Date(now.getTime() - count * 3_600_000) };
+      const start = unit === 'months' ? at(y, m - count, d + 1) : at(y, m, d + 1 - count * (unit === 'weeks' ? 7 : 1));
+      return { start, end: at(y, m, d + 1) };
+    }
+    case 'custom': {
+      const end = to ? dateFromKey(to) : null;
+      return { start: from ? dateFromKey(from) : null, end: end && at(end.getFullYear(), end.getMonth(), end.getDate() + 1) };
+    }
     default:
       return {};
   }
+}
+
+/** Inclusive { from, to } as YYYY-MM-DD, for the activity API. All time -> {} */
+export function periodRange(filter, now = new Date()) {
+  const { start, end } = periodBounds(filter, now);
+  return { from: start ? isoDate(start) : '', to: end ? isoDate(new Date(end.getTime() - 1)) : '' };
+}
+
+/** { from, to } as ISO instants (to exclusive), for the tickets API. All time -> {} */
+export function periodInstants(filter, now = new Date()) {
+  const { start, end } = periodBounds(filter, now);
+  return { from: start ? start.toISOString() : '', to: end ? end.toISOString() : '' };
+}
+
+const PERIOD_NAMES = {
+  all: 'All time',
+  today: 'Today',
+  yesterday: 'Yesterday',
+  week: 'This week',
+  last_week: 'Last week',
+  month: 'This month',
+  last_month: 'Last month',
+  year: 'This year',
+  '24h': 'Last 24 hours',
+};
+
+/** "This week", "Last 3 days", "Dec 1 – Dec 18", "Since Dec 1" */
+export function periodLabel(filter) {
+  const { period, n, unit, from, to } = filter;
+  if (period === 'last') return `Last ${plural(lastCount(n), RANGE_UNITS[unit] ?? 'day')}`;
+  if (period === 'custom') {
+    const short = (key) => relativeDate(dateFromKey(key));
+    if (from && to) return from === to ? short(from) : `${short(from)} – ${short(to)}`;
+    if (from) return `Since ${short(from)}`;
+    if (to) return `Until ${short(to)}`;
+    return PERIOD_NAMES.all;
+  }
+  return PERIOD_NAMES[period] ?? PERIOD_NAMES.all;
 }

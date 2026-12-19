@@ -1,6 +1,6 @@
 // The ticket list: rows, sortable headers, checkboxes, empty / loading states, status bar count.
 import { $, $$, el, on } from '../core/dom.js';
-import { formatDuration, fullDate, label, plural, relativeDate } from '../core/format.js';
+import { formatDuration, formatTotal, fullDate, label, plural, relativeDate, sumMinutes } from '../core/format.js';
 import { clickSelect, hasActiveFilters, selectAll, setChecked, state, subscribe, toggleSort } from '../core/store.js';
 import { clearFilters } from './filter-bar.js';
 import { openJiraDialog } from './jira-sync.js';
@@ -80,7 +80,8 @@ function renderSelection() {
   const all = $('#check-all');
   all.checked = n > 0 && n === tickets.length;
   all.indeterminate = n > 0 && n < tickets.length;
-  $('#count').textContent = `${plural(tickets.length, 'ticket')}${n ? ` · ${n} selected` : ''}`;
+  const logged = formatTotal(sumMinutes(tickets, 'time_spent_minutes'), state.showHours, '0h');
+  $('#count').textContent = `${plural(tickets.length, 'ticket')} · ${logged} logged${n ? ` · ${n} selected` : ''}`;
   $('#btn-export').title = n
     ? `Export ${plural(n, 'selected ticket')} to CSV`
     : `Export ${plural(tickets.length, 'ticket')} to CSV`;
@@ -94,6 +95,7 @@ export function initTicketTable() {
   renderSkeleton();
   subscribe('tickets', render);
   subscribe('selection', renderSelection);
+  subscribe('showHours', renderSelection);
   on('#check-all', 'change', (e) => selectAll(e.target.checked));
   $$('th.sortable').forEach((th) => th.addEventListener('click', () => toggleSort(th.dataset.sort)));
 }

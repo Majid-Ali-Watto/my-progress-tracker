@@ -27,6 +27,10 @@
 .search input:focus + .search-kbd, .search input:not(:placeholder-shown) + .search-kbd { display: none; }
 .filterbar select.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .filterbar select { max-width: 190px; }
+.date-range, .range-last, .range-custom { display: inline-flex; align-items: center; gap: 6px; }
+.date-range [hidden] { display: none; }
+.range-n { width: 64px; }
+.range-from, .range-to { width: 140px; }
 .spacer { flex: 1; }
 
 /* ---------- Status bar ---------- */
@@ -36,6 +40,9 @@
   background: var(--surface); border-top: 1px solid var(--border);
 }
 .shortcuts kbd { margin: 0 1px; }
+.statusbar > span:not(.shortcuts) { white-space: nowrap; }
+.grand-total { font-weight: 600; color: var(--text); }
+.check-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; user-select: none; white-space: nowrap; }
 
 /* ---------- Toast ---------- */
 .toast {

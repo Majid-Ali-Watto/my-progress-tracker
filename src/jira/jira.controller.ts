@@ -1,12 +1,6 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { SyncJiraDto } from './dto/sync-jira.dto';
+import { WorklogRangeDto } from './dto/worklog-range.dto';
 import { JiraService } from './jira.service';
 
 @Controller('jira')
@@ -23,19 +17,15 @@ export class JiraController {
     return this.jiraService.statuses();
   }
 
+  /** The user's own Jira worklogs, by day: { id, issue_key, issue_title, date, minutes }[] */
+  @Get('worklogs')
+  worklogs(@Query() { from, to }: WorklogRangeDto) {
+    return this.jiraService.listWorklogs(from, to);
+  }
+
   @Post('sync')
   @HttpCode(200)
   sync(@Body() dto: SyncJiraDto) {
-    if (dto.days !== undefined && dto.since !== undefined) {
-      throw new BadRequestException('Send either days or since, not both');
-    }
-    if (dto.since !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dto.since)) {
-      throw new BadRequestException('since must be a date like 2026-11-01');
-    }
-    const period = dto.since ?? dto.days;
-    // No period: everything changed since the last incremental sync ("Sync now").
-    return period === undefined
-      ? this.jiraService.syncRecent('manual')
-      : this.jiraService.sync(period);
+    return this.jiraService.syncRequested(dto);
   }
 }

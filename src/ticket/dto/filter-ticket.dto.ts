@@ -1,4 +1,5 @@
 import {
+  IsISO8601,
   IsOptional,
   IsEnum,
   IsString,
@@ -25,4 +26,14 @@ export class FilterTicketDto {
   @IsOptional()
   @IsEnum(TicketSource)
   source?: TicketSource;
+
+  /** Created at or after this instant (ISO 8601, e.g. 2026-12-01T00:00:00.000Z). */
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  from?: string;
+
+  /** Created before this instant (exclusive). */
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  to?: string;
 }

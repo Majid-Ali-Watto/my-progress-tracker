@@ -4,6 +4,7 @@ import {
   JiraIssue,
   JiraProjectStatuses,
   JiraSearchResponse,
+  JiraWorklogPage,
 } from './jira.types';
 
 /** Thin HTTP client for the Jira Cloud REST API v3. */
@@ -17,7 +18,7 @@ export class JiraClient {
    * Jira Cloud treats rejected Basic-auth credentials as anonymous and still
    * answers searches with 200 + no issues, so check the login explicitly.
    */
-  async verifyAuth(): Promise<void> {
+  async verifyAuth(): Promise<{ accountId: string }> {
     const res = await this.request('/rest/api/3/myself');
     if (res.status === 401 || res.status === 403) {
       throw new BadGatewayException(
@@ -25,6 +26,22 @@ export class JiraClient {
       );
     }
     await this.ensureOk(res);
+    return (await res.json()) as { accountId: string };
+  }
+
+  /** Every worklog on an issue (all authors), following startAt paging. */
+  async issueWorklogs(key: string): Promise<JiraWorklogPage['worklogs']> {
+    const worklogs: JiraWorklogPage['worklogs'] = [];
+    let page: JiraWorklogPage;
+    do {
+      const res = await this.request(
+        `/rest/api/3/issue/${encodeURIComponent(key)}/worklog?startAt=${worklogs.length}&maxResults=5000`,
+      );
+      await this.ensureOk(res);
+      page = (await res.json()) as JiraWorklogPage;
+      worklogs.push(...page.worklogs);
+    } while (page.worklogs.length && worklogs.length < page.total);
+    return worklogs;
   }
 
   /** All issues matching the JQL, up to JIRA_MAX_ISSUES, following nextPageToken. */

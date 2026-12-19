@@ -2,7 +2,16 @@
   "name": "my-progress-tracker",
   "version": "0.0.1",
   "description": "Personal ticket/progress tracker: NestJS + SQLite API with an Electron desktop app. Manual entry and Jira sync.",
-  "author": "Majid Ali",
+  "author": {
+    "name": "Majid Ali",
+    "email": "majidaliqau@gmail.com",
+    "url": "https://majidev.netlify.app"
+  },
+  "homepage": "https://github.com/Majid-Ali-Watto/my-progress-tracker#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Majid-Ali-Watto/my-progress-tracker.git"
+  },
   "private": true,
   "license": "UNLICENSED",
   "main": "electron/main/index.js",
@@ -24,6 +33,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
     "@nestjs/mapped-types": "^2.1.0",
@@ -34,7 +44,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "sqlite3": "^5.1.7",
-    "typeorm": "^0.3.28"
+    "typeorm": "^0.3.28",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",

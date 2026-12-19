@@ -1,7 +1,9 @@
-// Search box and type / status / source filters.
+// Search box, type / status / source filters and the created-date range.
 import { $, fillSelect, on } from '../core/dom.js';
+import { defaultDateFilter } from '../core/format.js';
 import { emit, hasActiveFilters, SOURCES, state, subscribe, TYPES } from '../core/store.js';
 import { loadTickets } from '../services/tickets.js';
+import { initDateRange } from './date-range.js';
 
 const SELECTS = [
   ['type', '#filter-type', 'All types', () => TYPES],
@@ -10,6 +12,7 @@ const SELECTS = [
 ];
 
 let searchTimer;
+let syncDateRange = () => {};
 
 function readFilters() {
   state.filters.search = $('#search').value.trim();
@@ -32,6 +35,8 @@ function onSearchInput() {
 export function clearFilters() {
   $('#search').value = '';
   for (const [, sel] of SELECTS) $(sel).value = '';
+  state.filters.date = defaultDateFilter();
+  syncDateRange();
   readFilters();
   loadTickets();
 }
@@ -62,5 +67,10 @@ export function initFilterBar() {
     $('#search').value = '';
     onSearchInput();
   });
+  syncDateRange = initDateRange($('#filter-period-range'), () => state.filters.date, () => {
+    render();
+    emit('filters');
+    loadTickets();
+  }, 'all');
   on('#btn-clear-filters', 'click', clearFilters);
 }

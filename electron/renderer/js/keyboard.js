@@ -53,13 +53,13 @@ function onKeyDown(e, refresh) {
     e.preventDefault();
     return refresh();
   }
-  if (mod && (e.key === '1' || e.key === '2')) {
+  if (mod && ['1', '2', '3'].includes(e.key)) {
     e.preventDefault();
-    return setView(e.key === '1' ? 'tickets' : 'activities');
+    return setView({ 1: 'tickets', 2: 'activities', 3: 'hours' }[e.key]);
   }
   if (typing && e.key !== 'Escape') return;
   if (state.view === 'activities') activityKeys(e, mod);
-  else ticketKeys(e, target, mod);
+  else if (state.view === 'tickets') ticketKeys(e, target, mod);
 }
 
 /** refresh: reloads everything (F5 / Ctrl+R). */

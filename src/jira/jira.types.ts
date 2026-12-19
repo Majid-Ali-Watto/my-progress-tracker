@@ -22,4 +22,20 @@ export interface JiraSyncResult {
   fetched: number;
   created: number;
   updated: number;
+  /** Issues whose worklogs were refreshed. */
+  worklogIssues?: number;
+}
+
+/** GET /issue/{key}/worklog */
+export interface JiraWorklogPage {
+  startAt: number;
+  maxResults: number;
+  total: number;
+  worklogs: {
+    id: string;
+    author?: { accountId?: string };
+    /** e.g. 2026-12-02T09:00:00.000+0300 */
+    started: string;
+    timeSpentSeconds: number;
+  }[];
 }

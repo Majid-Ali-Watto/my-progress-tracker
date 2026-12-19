@@ -1,23 +1,16 @@
 // Activity section: filters, time summary per category, and entries grouped by day.
 import { desktop } from '../core/api.js';
 import { $, el, fillSelect, on } from '../core/dom.js';
-import { categoryTone, dayLabel, formatDuration, label, plural } from '../core/format.js';
+import { categoryTone, dayLabel, formatDuration, formatTotal, label, periodLabel, plural, sumMinutes } from '../core/format.js';
 import { state, subscribe } from '../core/store.js';
-import { loadActivities } from '../services/activities.js';
+import { importMeetHistory, loadActivities } from '../services/activities.js';
 import { exportActivitiesCsv } from '../services/export-csv.js';
 import { openActivityForm } from './activity-form.js';
-
-const PERIOD_LABELS = {
-  today: 'Today',
-  week: 'This week',
-  last_week: 'Last week',
-  month: 'This month',
-  last_month: 'Last month',
-  all: 'All time',
-};
+import { initDateRange } from './date-range.js';
 
 let searchTimer;
-const sum = (items) => items.reduce((total, a) => total + (a.duration_minutes || 0), 0);
+const sum = (items) => sumMinutes(items, 'duration_minutes');
+const total = (minutes, empty) => formatTotal(minutes, state.showHours, empty);
 const hasFilters = () => Boolean(state.activity.filters.category || state.activity.filters.search);
 
 function categoryBadge(category) {
@@ -27,14 +20,12 @@ function categoryBadge(category) {
 // ---------- Filters ----------
 function setFilter(key, value) {
   state.activity.filters[key] = value;
-  if (key === 'period') localStorage.setItem('activityPeriod', value);
   syncFilterInputs();
   loadActivities();
 }
 
 function syncFilterInputs() {
-  const { period, category, search } = state.activity.filters;
-  $('#activity-period').value = period;
+  const { category, search } = state.activity.filters;
   $('#activity-category-filter').value = category;
   $('#activity-category-filter').classList.toggle('active', Boolean(category));
   if ($('#activity-search').value.trim() !== search) $('#activity-search').value = search;
@@ -60,8 +51,8 @@ function renderSummary() {
   const byCategory = new Map();
   for (const a of items) byCategory.set(a.category, (byCategory.get(a.category) || 0) + (a.duration_minutes || 0));
 
-  const total = el('span', { className: 'summary-total' }, [
-    `${PERIOD_LABELS[filters.period] ?? ''}: ${formatDuration(sum(items)) || '0h'}`,
+  const summaryTotal = el('span', { className: 'summary-total' }, [
+    `${periodLabel(filters.date)}: ${total(sum(items), '0h')}`,
     el('span', { className: 'muted', textContent: `· ${plural(items.length, 'entry', 'entries')}` }),
   ]);
   const chips = [...byCategory]
@@ -71,11 +62,11 @@ function renderSummary() {
       const chip = el('button', {
         className: `chip tone-${categoryTone(category)}${active ? ' active' : ''}`,
         title: active ? 'Show all categories' : `Show only ${label(category)}`,
-      }, [label(category), ...(minutes ? [el('b', { textContent: formatDuration(minutes) })] : [])]);
+      }, [label(category), ...(minutes ? [el('b', { textContent: total(minutes) })] : [])]);
       chip.addEventListener('click', () => setFilter('category', active ? '' : category));
       return chip;
     });
-  $('#activity-summary').replaceChildren(total, ...chips);
+  $('#activity-summary').replaceChildren(summaryTotal, ...chips);
 }
 
 // ---------- List ----------
@@ -84,6 +75,7 @@ function renderEntry(a) {
     categoryBadge(a.category),
     el('div', { className: 'entry-main' }, [
       el('div', { className: 'entry-title', textContent: a.title }),
+      ...(meetingMeta(a) ? [el('div', { className: 'entry-notes', textContent: meetingMeta(a) })] : []),
       ...(a.notes?.trim() ? [el('div', { className: 'entry-notes', textContent: a.notes.trim().split('\n')[0] })] : []),
     ]),
     a.link ? linkButton(a.link) : el('span'),
@@ -95,6 +87,11 @@ function renderEntry(a) {
     if (e.key === 'Enter') openActivityForm(a);
   });
   return item;
+}
+
+/** "10:19 · Google Meet" for meetings that have a start time or platform. */
+function meetingMeta(a) {
+  return [a.start_time, a.platform].filter(Boolean).join(' · ');
 }
 
 function linkButton(url) {
@@ -119,7 +116,7 @@ function renderList() {
         el('header', { className: 'day-head' }, [
           el('span', { className: 'day-name', textContent: name }),
           el('span', { className: 'day-date', textContent: dateText }),
-          el('span', { className: 'day-total', textContent: formatDuration(sum(items)) }),
+          el('span', { className: 'day-total', textContent: total(sum(items)) }),
         ]),
         el('ul', { className: 'entries' }, items.map(renderEntry)),
       ]);
@@ -132,8 +129,11 @@ function renderEmpty() {
   empty.hidden = state.activity.items.length > 0;
   if (empty.hidden) return;
   const filtered = hasFilters();
-  const period = PERIOD_LABELS[state.activity.filters.period].toLowerCase();
-  $('#activity-empty-title').textContent = filtered ? 'No matching activity' : `Nothing logged ${period === 'all time' ? 'yet' : period}`;
+  const { date } = state.activity.filters;
+  const when = date.period === 'all' ? 'yet'
+    : ['last', 'custom'].includes(date.period) ? 'in this period'
+      : periodLabel(date).toLowerCase();
+  $('#activity-empty-title').textContent = filtered ? 'No matching activity' : `Nothing logged ${when}`;
   $('#activity-empty-text').textContent = filtered
     ? 'Try a different search or clear the filters.'
     : 'Record meetings, code reviews, learning, support and other work that isn’t a ticket.';
@@ -149,7 +149,7 @@ function render() {
   renderList();
   renderEmpty();
   const { items } = state.activity;
-  $('#activity-count').textContent = `${plural(items.length, 'entry', 'entries')} · ${formatDuration(sum(items)) || '0h'} logged`;
+  $('#activity-count').textContent = `${plural(items.length, 'entry', 'entries')} · ${total(sum(items), '0h')} logged`;
 }
 
 export function initActivityLog() {
@@ -160,8 +160,11 @@ export function initActivityLog() {
   });
   subscribe('activities', render);
   syncFilterInputs();
-
-  on('#activity-period', 'change', (e) => setFilter('period', e.target.value));
+  subscribe('showHours', render);
+  initDateRange($('#activity-period-range'), () => state.activity.filters.date, () => {
+    localStorage.setItem('activityDate', JSON.stringify(state.activity.filters.date));
+    loadActivities();
+  });
   on('#activity-category-filter', 'change', (e) => setFilter('category', e.target.value));
   on('#activity-search', 'input', (e) => {
     state.activity.filters.search = e.target.value.trim();
@@ -182,5 +185,11 @@ export function initActivityLog() {
   });
   on('#activity-clear-filters', 'click', clearActivityFilters);
   on('#activity-export', 'click', exportActivitiesCsv);
+  on('#activity-import-meet', 'click', () => $('#activity-import-file').click());
+  on('#activity-import-file', 'change', (e) => {
+    const [file] = e.target.files;
+    e.target.value = ''; // so picking the same file again still fires
+    if (file) importMeetHistory(file);
+  });
   on('#btn-log-activity', 'click', () => openActivityForm(null));
 }

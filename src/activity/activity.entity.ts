@@ -26,6 +26,19 @@ export class Activity {
   @Column({ type: 'text', nullable: true })
   link: string | null;
 
+  /** Where a meeting took place: Google Meet, Zoom, Teams, a phone call… */
+  @Column({ type: 'text', nullable: true })
+  platform: string | null;
+
+  /** When a meeting started, HH:MM local time. */
+  @Column({ type: 'text', nullable: true })
+  start_time: string | null;
+
+  /** Id of the imported source row (Google Meet "Item Id"); keeps re-imports from duplicating. */
+  @Index({ unique: true })
+  @Column({ type: 'text', nullable: true })
+  external_id: string | null;
+
   @Column({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;
 }

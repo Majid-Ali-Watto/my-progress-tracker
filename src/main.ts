@@ -1,3 +1,4 @@
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
@@ -7,7 +8,9 @@ import { existsSync } from 'node:fs';
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Takeout's Meet history can be a few hundred KB (Express's default limit is 100 KB).
+  app.useBodyParser('json', { limit: '12mb' });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // strips unknown fields

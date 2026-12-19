@@ -117,9 +117,11 @@ EOF
 
 Expected: `Nothing logged this week`, `Activity logged`, `This week: 1h 30m· 1 entryMeeting1h 30m`, a `Today…1h 30m` day heading, and `[csv] /tmp/progress-tracker-shots/activity.csv`.
 
-Activity selectors: `[data-view-tab="activities"]`, `#btn-log-activity`, `#activity-search`, `#activity-period` (`today|week|last_week|month|last_month|all`), `#activity-category-filter`, `#activity-summary .chip`, `#activity-list .entry`, `.day-head`, `#activity-form`, `#a-title`, `#a-category`, `#a-date`, `#a-duration`, `#activity-submit`, `#activity-delete` (click twice), `#activity-count`.
+Activity selectors: `[data-view-tab="activities"]`, `#btn-log-activity`, `#activity-search`, `#activity-period` (`today|yesterday|week|last_week|month|last_month|year|all|last|custom`; `last` shows `#activity-period-range .range-n` / `.range-unit`, `custom` shows `.range-from` / `.range-to`; set those with `eval` and dispatch `change`), `#activity-category-filter`, `#activity-summary .chip`, `#activity-list .entry`, `.day-head`, `#activity-form`, `#a-title`, `#a-category`, `#a-date`, `#a-duration`, `#activity-submit`, `#activity-delete` (click twice), `#activity-count`.
 
-Ticket selectors: `#tickets tbody tr[data-id]`, `#panel` / `#panel-no` / `#panel-status` (detail panel), `#search`, `#filter-status`, `#btn-add`, `#btn-jira`, `#jira-days`, `#jira-date`, `#ticket-form`, `#f-title`, `#form-submit`, `#toast`, `#count`, `#empty-title`.
+Hours selectors (`key 3 ctrl`): `#hours-daily` (set value + dispatch `input`), `#hours-workdays label:nth-child(n) input` (Mon = 1 … Sun = 7), `#hours-period` (same options as activity minus `all`, extra inputs under `#hours-period-range`), `#hours-summary`, `#hours-progress-label`, `#hours-table tbody tr`, `#hours-count`. Ticket time there comes from `GET /jira/worklogs`, filled by a Jira sync (`api POST /jira/sync {}` first on a fresh DB copy).
+
+Ticket selectors: `#tickets tbody tr[data-id]`, `#panel` / `#panel-no` / `#panel-status` (detail panel), `#search`, `#filter-status`, `#filter-period` (created date: `all|24h|today|…|last|custom`, same extra inputs under `#filter-period-range`), `#btn-add`, `#btn-jira`, `#jira-days`, `#jira-date`, `#ticket-form`, `#f-title`, `#form-submit`, `#toast`, `#count`, `#empty-title`.
 
 **Jira sync really calls Jira** (credentials come from the copied `.env`), but it writes only to the DB copy:
 

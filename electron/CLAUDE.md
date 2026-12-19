@@ -11,11 +11,12 @@
 - `tray.js`: top-bar icon and menu: Open, Sync Jira now (`POST /jira/sync {}` plus a desktop notification), Log activity, Theme, Start at login, Quit.
 - `theme.js`: `nativeTheme.themeSource` (system / light / dark), saved in `userData/settings.json`. The renderer's CSS follows it through `prefers-color-scheme`.
 - `desktop-entry.js`: the `.desktop` file for the app menu and XDG autostart, and the AppArmor profile (`make apparmor`) that Ubuntu 24.04+ needs before Electron's sandbox starts outside a terminal. Launches from VS Code's terminal work without it, so test app-menu launches through `journalctl --user`. Also a CLI for `make install-desktop`.
-- `ipc.js`: the only bridge: `api:request`, `shell:open`, `csv:save`, `theme:get` / `theme:set`. Main-to-renderer events: `theme:changed`, `app:command` (`reload`, `log-activity`). `preload.js` exposes all of it as `window.desktop`.
+- `mcp-token.js`: reads, creates and regenerates `.mcp-token` (the MCP bearer token, same rules as `src/mcp/mcp-token.ts`).
+- `ipc.js`: the only bridge: `api:request`, `shell:open`, `csv:save`, `theme:get` / `theme:set`, `mcp:token` / `mcp:regenerate`. Main-to-renderer events: `theme:changed`, `app:command` (`reload`, `log-activity`). `preload.js` exposes all of it as `window.desktop`.
 
 ## Renderer (`renderer/`, plain ES modules, no framework, no build)
 
-React or Vue was considered and rejected. The UI is two sections (a ticket table with a side panel, and a day-grouped activity log) plus four dialogs, and plain modules with a small store keep it simple with no bundler. Reconsider only if the screens grow a lot more complex.
+React or Vue was considered and rejected. The UI is three sections (a ticket table with a side panel, a day-grouped activity log, and an Hours report) plus four dialogs, and plain modules with a small store keep it simple with no bundler. Reconsider only if the screens grow a lot more complex.
 
 ```
 index.html           markup for every view and dialog; CSP is self-only, so no inline scripts or styles
@@ -23,13 +24,17 @@ styles/main.css      @imports theme (CSS variables, light + dark) → base → l
 js/main.js           entry: init components, initial load, tray commands
 js/core/
   store.js           single state object + event bus: 'view' | 'tickets' | 'selection' | 'statuses' | 'filters' |
-                     'activities' | 'activityCategories'
-  api.js             ticketsApi / jiraApi / activitiesApi / desktop: the only code that touches window.desktop
+                     'activities' | 'activityCategories' | 'showHours' | 'hours'
+  api.js             ticketsApi / jiraApi / activitiesApi / daysOffApi / appApi / desktop: the only code that touches window.desktop
   dom.js, format.js  helpers ($, el, fillSelect) and display formatting (label, statusTone, dates)
 js/services/         data loading (tickets.js, activities.js) and CSV export
 js/components/       one module per UI area; each exports init*() and its open*() actions
                      view-nav.js shows elements whose data-view matches state.view (Tickets / Activity tabs)
-js/keyboard.js       global shortcuts, per section (state.view); Ctrl+1 / Ctrl+2 switch sections
+                     date-range.js: the shared date filter control (presets, "Last N", custom from–to)
+                     ai-tools.js: "AI tools" dialog (MCP URL, access token with Regenerate, setup configs that include the token) and a 4 s poll of GET /changes that reloads data after MCP writes
+                     days-off.js: Leaves & holidays dialog on the Hours tab (add a day or range, list, remove)
+                     hours-report.js: daily target × working days vs Jira worklogs + meetings (activity category `meeting`) + other activity, per day
+js/keyboard.js       global shortcuts, per section (state.view); Ctrl+1 / 2 / 3 switch sections
 ```
 
 Data flow: components call services or the API, then update the **store** (`setTickets`, `patchTicket`, selection helpers). They re-render by subscribing to store events. Don't keep ticket data in component modules, and don't call another component's render.

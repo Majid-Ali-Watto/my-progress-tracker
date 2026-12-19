@@ -1,14 +1,37 @@
 // App state plus a tiny event bus. Components subscribe; nothing else holds ticket data.
 //
 // Events: 'view' (section switched), 'tickets' (list or sort changed), 'selection', 'statuses', 'filters',
-//         'activities' (activity list changed), 'activityCategories'.
+//         'activities' (activity list changed), 'activityCategories', 'showHours', 'hours' (Hours report data).
 
 export const TYPES = ['operation', 'sprint'];
 export const SOURCES = ['manual', 'jira'];
 export const BUILT_IN_STATUSES = ['todo', 'in_progress', 'code_review', 'qa', 'ready_for_prod', 'verify_on_prod', 'done'];
 
-export const VIEWS = ['tickets', 'activities'];
+export const VIEWS = ['tickets', 'activities', 'hours'];
 export const DEFAULT_CATEGORIES = ['meeting', 'code_review', 'learning', 'support', 'documentation', 'planning', 'interview', 'other'];
+
+import { defaultDateFilter } from './format.js';
+
+function savedActivityDate() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('activityDate'));
+    if (saved?.period) return { ...defaultDateFilter(), ...saved };
+  } catch {
+    // fall through
+  }
+  return defaultDateFilter(localStorage.getItem('activityPeriod') || 'week');
+}
+
+function savedHoursSettings() {
+  const defaults = { dailyHours: 8, workDays: [1, 2, 3, 4, 5], date: defaultDateFilter('month') };
+  try {
+    const saved = JSON.parse(localStorage.getItem('hoursSettings'));
+    if (saved) return { ...defaults, ...saved, date: { ...defaults.date, ...saved.date } };
+  } catch {
+    // fall through
+  }
+  return defaults;
+}
 
 export const state = {
   /** Visible section: 'tickets' | 'activities'. */
@@ -18,11 +41,14 @@ export const state = {
   tickets: [],
   /** Built-in statuses, then the ones found on tickets and in Jira. */
   statuses: [...BUILT_IN_STATUSES],
-  filters: { search: '', type: '', status: '', source: '' },
+  /** `date` filters on the created date (see defaultDateFilter in format.js). */
+  filters: { search: '', type: '', status: '', source: '', date: defaultDateFilter() },
   sort: JSON.parse(localStorage.getItem('sort') || 'null') || { key: 'createdAt', dir: 'desc' },
   selected: new Set(),
   /** Last clicked / keyboard-focused ticket id: Shift ranges and arrow keys start here. */
   anchorId: null,
+  /** "Total in hours": time totals also show plain hours, e.g. "2d 4h (20h)". Shared by both sections. */
+  showHours: (localStorage.getItem('showHours') ?? localStorage.getItem('activityShowHours')) === '1',
   /** GET /jira/status: configured, baseUrl, syncing, autoSync, lastSync, lastError */
   jira: { configured: false, baseUrl: '' },
   activity: {
@@ -31,7 +57,16 @@ export const state = {
     items: [],
     /** Suggested categories, then custom ones already used. */
     categories: [...DEFAULT_CATEGORIES],
-    filters: { period: localStorage.getItem('activityPeriod') || 'week', category: '', search: '' },
+    filters: { date: savedActivityDate(), category: '', search: '' },
+  },
+  hours: {
+    /** dailyHours: target per working day; workDays: getDay() numbers (0 = Sunday); date: the range. */
+    settings: savedHoursSettings(),
+    /** GET /jira/worklogs and GET /activities for the range. */
+    worklogs: [],
+    activities: [],
+    /** GET /days-off for the range: leaves and holidays, which take the day's target to 0. */
+    daysOff: [],
   },
 };
 
@@ -53,6 +88,22 @@ export function setView(view) {
   state.view = view;
   localStorage.setItem('view', view);
   emit('view');
+}
+
+export function setShowHours(on) {
+  state.showHours = on;
+  localStorage.setItem('showHours', on ? '1' : '0');
+  emit('showHours');
+}
+
+// ---------- Hours ----------
+export function setHoursData({ worklogs, activities, daysOff }) {
+  Object.assign(state.hours, { worklogs, activities, daysOff });
+  emit('hours');
+}
+
+export function saveHoursSettings() {
+  localStorage.setItem('hoursSettings', JSON.stringify(state.hours.settings));
 }
 
 // ---------- Activity ----------
@@ -119,7 +170,8 @@ export function setStatuses(extra) {
   emit('statuses');
 }
 
-export const hasActiveFilters = () => Object.values(state.filters).some(Boolean);
+export const hasActiveFilters = () =>
+  ['search', 'type', 'status', 'source'].some((key) => state.filters[key]) || state.filters.date.period !== 'all';
 
 // ---------- Selection ----------
 export const selectedTickets = () => state.tickets.filter((t) => state.selected.has(t.id));

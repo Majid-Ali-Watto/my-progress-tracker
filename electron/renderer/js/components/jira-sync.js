@@ -5,6 +5,7 @@ import { jiraApi } from '../core/api.js';
 import { $, on } from '../core/dom.js';
 import { fullDate, isoDate, plural, timeAgo } from '../core/format.js';
 import { state } from '../core/store.js';
+import { loadHours } from '../services/hours.js';
 import { loadStatuses, loadTickets } from '../services/tickets.js';
 import { toast } from './toast.js';
 
@@ -68,7 +69,7 @@ export async function loadJiraStatus() {
   renderState();
   const latest = state.jira.lastSync?.at;
   if (previous && latest && latest !== previous && !syncingHere) {
-    await Promise.all([loadStatuses(), loadTickets()]);
+    await Promise.all([loadStatuses(), loadTickets(), loadHours()]);
   }
 }
 
@@ -119,7 +120,7 @@ async function runSync(e) {
     const r = await jiraApi.sync(body);
     const parts = [r.created && `${r.created} new`, r.updated && `${r.updated} updated`].filter(Boolean);
     toast(r.fetched ? `Jira sync done: ${parts.join(', ')}` : 'Jira sync done: no issues in that period', 'success');
-    await Promise.all([loadStatuses(), loadTickets()]);
+    await Promise.all([loadStatuses(), loadTickets(), loadHours()]);
   } catch (err) {
     toast(`Jira sync failed:\n${err.message}`, 'error');
   } finally {

@@ -3,6 +3,7 @@ const { BrowserWindow, ipcMain, dialog } = require('electron');
 const fs = require('node:fs');
 const { apiRequest } = require('./api-client');
 const { getTheme, setTheme } = require('./theme');
+const { getMcpToken, regenerateMcpToken } = require('./mcp-token');
 const { openExternal } = require('./window');
 
 function registerIpcHandlers() {
@@ -12,6 +13,10 @@ function registerIpcHandlers() {
 
   ipcMain.handle('theme:get', () => getTheme());
   ipcMain.handle('theme:set', (_e, theme) => setTheme(theme));
+
+  // The MCP bearer token: only this window's dialog asks for it (never sent over REST).
+  ipcMain.handle('mcp:token', () => getMcpToken());
+  ipcMain.handle('mcp:regenerate', () => regenerateMcpToken());
 
   // name: file name prefix, e.g. 'tickets' -> tickets-2026-12-12.csv
   ipcMain.handle('csv:save', async (e, content, name = 'tickets') => {

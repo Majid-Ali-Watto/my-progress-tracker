@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { FindOptionsWhere, Raw, Repository } from 'typeorm';
 import { DEFAULT_STATUSES } from './ticket-status';
 import { Ticket } from './ticket.entity';
 import { CreateTicketDto } from './dto/create-ticket.dto';
@@ -8,6 +8,10 @@ import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { FilterTicketDto } from './dto/filter-ticket.dto';
 
 const NEWEST_FIRST = { createdAt: 'DESC', id: 'DESC' } as const;
+
+/** SQLite stores createdAt as UTC text 'YYYY-MM-DD HH:MM:SS[.SSS]', so compare against the same format. */
+export const toDbDatetime = (iso: string) =>
+  new Date(iso).toISOString().replace('T', ' ').replace('Z', '');
 
 @Injectable()
 export class TicketService {
@@ -63,6 +67,18 @@ export class TicketService {
 
     if (filterDto.source) {
       where.source = filterDto.source;
+    }
+
+    if (filterDto.from || filterDto.to) {
+      const from = filterDto.from && toDbDatetime(filterDto.from);
+      const to = filterDto.to && toDbDatetime(filterDto.to);
+      where.createdAt = Raw(
+        (col) =>
+          [from && `${col} >= :from`, to && `${col} < :to`]
+            .filter(Boolean)
+            .join(' AND '),
+        { from, to },
+      );
     }
 
     const tickets = await this.repo.find({ where, order: NEWEST_FIRST });

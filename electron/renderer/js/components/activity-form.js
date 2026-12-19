@@ -22,15 +22,23 @@ export function openActivityForm(activity) {
   $('#a-category').value = label(activity?.category ?? localStorage.getItem('lastActivityCategory') ?? 'meeting');
   $('#a-date').value = activity?.date ?? isoDate(new Date());
   $('#a-duration').value = formatDuration(activity?.duration_minutes);
+  $('#a-platform').value = activity?.platform ?? '';
+  $('#a-start').value = activity?.start_time ?? '';
   $('#a-link').value = activity?.link ?? '';
   $('#a-notes').value = activity?.notes ?? '';
   $('#a-duration').setCustomValidity('');
   $('#activity-form-title').textContent = activity ? 'Edit activity' : 'Log activity';
   $('#activity-submit').textContent = activity ? 'Save changes' : 'Save';
   $('#activity-delete').hidden = !activity;
+  showMeetingFields();
   resetDelete();
   $('#activity-dialog').showModal();
   $('#a-title').focus();
+}
+
+/** Platform and start time only make sense for meetings. */
+function showMeetingFields() {
+  $('#a-meeting-fields').hidden = toKey($('#a-category').value) !== 'meeting';
 }
 
 function resetDelete() {
@@ -54,8 +62,18 @@ function readForm() {
     category: toKey($('#a-category').value) || 'other',
     date: $('#a-date').value,
     duration_minutes: minutes,
+    ...meetingFields(),
     link: $('#a-link').value.trim(),
     notes: $('#a-notes').value.trim(),
+  };
+}
+
+/** Cleared (null) when the category isn't meeting or the box is empty, so the API drops old values. */
+function meetingFields() {
+  const meeting = toKey($('#a-category').value) === 'meeting';
+  return {
+    platform: (meeting && $('#a-platform').value.trim()) || null,
+    start_time: (meeting && $('#a-start').value) || null,
   };
 }
 
@@ -106,6 +124,7 @@ export function initActivityForm() {
   on('#activity-form', 'keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') submit(e);
   });
+  on('#a-category', 'input', showMeetingFields);
   on('#a-duration', 'input', () => $('#a-duration').setCustomValidity(''));
   on('#activity-delete', 'click', onDelete);
   on('#activity-delete', 'blur', resetDelete);

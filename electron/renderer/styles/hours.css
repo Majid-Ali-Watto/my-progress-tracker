@@ -1,0 +1,48 @@
+/* ---------- Hours: target vs time spent ---------- */
+.field-inline { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+#hours-daily { width: 72px; }
+.day-toggles { display: inline-flex; gap: 2px; }
+.day-toggle { cursor: pointer; }
+.day-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.day-toggle span {
+  display: inline-block; min-width: 38px; padding: 4px 0; text-align: center; font-size: 12.5px;
+  border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text-2); user-select: none;
+}
+.day-toggle input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.day-toggle input:focus-visible + span { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.hours-wrap { flex: 1; overflow: auto; }
+.hours-content { max-width: 980px; margin: 0 auto; padding: 16px 16px 24px; }
+.hours-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.hours-tile { padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.hours-tile-title { font-size: 12.5px; color: var(--text-2); }
+.hours-tile-value { margin-top: 2px; font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text); }
+.hours-tile-sub { margin-top: 2px; font-size: 12px; color: var(--text-3); }
+.hours-tile.tone-text-green .hours-tile-value { color: var(--st-green); }
+.hours-tile.tone-text-red .hours-tile-value { color: var(--st-red); }
+
+.hours-progress { display: flex; align-items: center; gap: 12px; margin: 14px 0 6px; font-size: 13px; }
+.hours-progress-track { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.hours-progress-bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.hours-progress-bar.done { background: var(--st-green); }
+
+.hours-table { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.hours-table th, .hours-table td { padding: 8px 14px; border-top: 1px solid var(--border); font-size: 13px; text-align: left; }
+.hours-table thead th { border-top: 0; background: var(--surface-2); color: var(--text-2); font-weight: 600; }
+.hours-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.hours-table .strong { font-weight: 650; }
+.hours-table .day-date { color: var(--text-3); }
+.hours-table tr.off-day td { color: var(--text-3); }
+.tone-text-green { color: var(--st-green); }
+.tone-text-red { color: var(--st-red); }
+.hours-empty { margin: 16px 4px; }
+.hours-note { margin: 12px 4px 0; font-size: 12px; }
+
+/* Leaves & holidays */
+.day-off-tag { margin-left: 8px; font-size: 12px; font-weight: 600; }
+.day-off-tag.leave { color: var(--st-blue, var(--accent)); }
+.day-off-tag.holiday { color: var(--st-green); }
+.daysoff-heading { margin: 18px 0 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.daysoff-list { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.daysoff-list li { display: grid; grid-template-columns: 90px auto 1fr auto; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.daysoff-list .day-off-tag { margin-left: 0; }
