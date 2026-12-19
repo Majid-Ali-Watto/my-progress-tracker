@@ -10,13 +10,16 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { Request, Response } from 'express';
 import { McpServerService } from './mcp-server.service';
 import { McpAuthService } from './mcp-auth.service';
-
-const port = () => Number(process.env.PORT ?? 47821);
+import {
+  allowedHosts,
+  apiPort,
+  isBrowserRequest,
+} from '../common/local-request';
 
 /**
  * MCP over Streamable HTTP at /mcp, stateless: a fresh server and transport per request.
- * Only local AI tools can reach it: the API listens on 127.0.0.1, the Host header must be
- * 127.0.0.1/localhost (DNS rebinding), browser requests (any Origin header) are refused, and
+ * Only local AI tools can reach it: the API listens on 127.0.0.1, the Host and Origin checks of
+ * src/common/local-request.ts apply to every route (DNS rebinding, browser requests), and
  * every request needs `Authorization: Bearer <token>` (the token lives in .mcp-token).
  */
 @Controller()
@@ -31,7 +34,7 @@ export class McpController {
 
   @All('mcp')
   async handle(@Req() req: Request, @Res() res: Response) {
-    if (req.headers.origin) {
+    if (isBrowserRequest(req.headers)) {
       throw new ForbiddenException('Browser requests are not allowed');
     }
     if (!this.auth.isAuthorized(req.headers.authorization)) {
@@ -46,7 +49,7 @@ export class McpController {
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
       enableDnsRebindingProtection: true,
-      allowedHosts: [`127.0.0.1:${port()}`, `localhost:${port()}`],
+      allowedHosts: allowedHosts(),
     });
     res.on('close', () => {
       void transport.close();
@@ -59,6 +62,9 @@ export class McpController {
   /** { version, mcpUrl }: version changes when an AI tool wrote something. */
   @Get('changes')
   changes() {
-    return { version: this.version, mcpUrl: `http://127.0.0.1:${port()}/mcp` };
+    return {
+      version: this.version,
+      mcpUrl: `http://127.0.0.1:${apiPort()}/mcp`,
+    };
   }
 }

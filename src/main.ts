@@ -3,12 +3,15 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { existsSync } from 'node:fs';
+import { useLocalRequestGuard } from './common/local-request';
 
 // Load Jira credentials etc. from .env (Node >= 20.12 built-in, no dotenv needed)
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Host and Origin checks for every route: a web page cannot reach the API through the browser.
+  useLocalRequestGuard(app);
   // Takeout's Meet history can be a few hundred KB (Express's default limit is 100 KB).
   app.useBodyParser('json', { limit: '12mb' });
   app.useGlobalPipes(
