@@ -35,9 +35,9 @@ input[type="checkbox"] { height: auto; width: 15px; height: 15px; accent-color: 
 .btn:hover:not(:disabled) { background: var(--surface-2); }
 .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 .btn:disabled { opacity: .5; cursor: default; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-solid); }
 .btn-jira { background: var(--jira); border-color: var(--jira); color: #fff; }
-.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-solid); }
 .btn-primary:hover:not(:disabled), .btn-jira:hover:not(:disabled), .btn-danger:hover:not(:disabled) {
   background: var(--accent); filter: brightness(1.08);
 }

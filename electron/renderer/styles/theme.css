@@ -7,7 +7,8 @@
   --border-strong: #cdd2d9;
   --text: #1f2328;
   --text-2: #59636e;
-  --text-3: #8b949e;
+  --text-3: #656e79;
+  --on-solid: #ffffff;
   --accent: #2563eb;
   --accent-soft: #e8efff;
   --row-hover: #f5f8ff;
@@ -37,7 +38,8 @@
     --border-strong: #3a414d;
     --text: #e6e8eb;
     --text-2: #a4acb7;
-    --text-3: #6f7883;
+    --text-3: #8a93a0;
+    --on-solid: #0f1115;
     --accent: #5b8cff;
     --accent-soft: #1d2a47;
     --row-hover: #1c212b;
