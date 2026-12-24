@@ -7,6 +7,9 @@ import {
   JiraWorklogPage,
 } from './jira.types';
 
+/** A Jira call that hangs would block the sync queue (and the auto-sync timer) for good. */
+export const JIRA_REQUEST_TIMEOUT_MS = 30_000;
+
 /** Thin HTTP client for the Jira Cloud REST API v3. */
 @Injectable()
 export class JiraClient {
@@ -83,6 +86,7 @@ export class JiraClient {
     const { apiUrl, email, token } = this.config;
     return fetch(`${apiUrl}${path}`, {
       ...init,
+      signal: AbortSignal.timeout(JIRA_REQUEST_TIMEOUT_MS),
       headers: {
         Authorization: `Basic ${Buffer.from(`${email}:${token}`).toString('base64')}`,
         Accept: 'application/json',

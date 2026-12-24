@@ -38,9 +38,12 @@ export class McpServerService {
     const context: ToolContext = {
       server,
       write: async (work) => {
-        const result = await work();
-        onChange();
-        return json(result);
+        // Also after a failure: a Jira sync can save tickets and then fail on worklogs.
+        try {
+          return json(await work());
+        } finally {
+          onChange();
+        }
       },
     };
     for (const tools of [

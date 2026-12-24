@@ -38,6 +38,7 @@ describe('MCP tools (temp database)', () => {
   let tickets: TicketService;
   let activities: ActivityService;
   let daysOff: DayOffService;
+  const onChange = jest.fn();
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), 'mcp-tools-'));
@@ -62,7 +63,7 @@ describe('MCP tools (temp database)', () => {
     activities = moduleRef.get(ActivityService);
     daysOff = moduleRef.get(DayOffService);
 
-    const server = moduleRef.get(McpServerService).createServer(() => {});
+    const server = moduleRef.get(McpServerService).createServer(onChange);
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     client = new Client({ name: 'test', version: '1.0.0' });
     await server.connect(serverSide);
@@ -153,12 +154,31 @@ describe('MCP tools (temp database)', () => {
     expect(missing.isError).toBe(true);
   });
 
-  it('marks update_ticket as destructive, because Jira sync overwrites it', async () => {
+  it('marks tools that overwrite data as destructive', async () => {
     const { tools } = await client.listTools();
-    const update = tools.find((t) => t.name === 'update_ticket');
-    expect(update?.annotations?.destructiveHint).toBe(true);
-    const create = tools.find((t) => t.name === 'create_ticket');
-    expect(create?.annotations?.destructiveHint).toBe(false);
+    const hint = (name: string) =>
+      tools.find((t) => t.name === name)?.annotations?.destructiveHint;
+    // Jira sync overwrites update_ticket's changes; add_days_off replaces a day's kind and name.
+    expect(hint('update_ticket')).toBe(true);
+    expect(hint('add_days_off')).toBe(true);
+    expect(hint('create_ticket')).toBe(false);
+  });
+
+  it('notifies the app of a write even when it fails part-way', async () => {
+    const realCreate = tickets.create.bind(tickets) as typeof tickets.create;
+    jest.spyOn(tickets, 'create').mockImplementationOnce(async (dto) => {
+      await realCreate(dto); // the row is saved...
+      throw new Error('boom'); // ...then the tool fails
+    });
+    onChange.mockClear();
+    const res = await call('create_ticket', {
+      title: 'Half written',
+      type: 'operation',
+      status: 'todo',
+    });
+    expect(res.isError).toBe(true);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    jest.restoreAllMocks();
   });
 
   it('pages and clips activities', async () => {

@@ -7,9 +7,9 @@ import {
 } from '../../day-off/dto/day-off.dto';
 import {
   DELETE,
+  OVERWRITE,
   READ,
   ToolContext,
-  WRITE,
   checked,
   confirmation,
   date,
@@ -65,7 +65,7 @@ export class DayOffTools {
           kind: z.enum(['leave', 'holiday']),
           name: z.string().optional().describe('e.g. Eid, Family trip'),
         },
-        annotations: WRITE,
+        annotations: OVERWRITE,
       },
       async (args) =>
         write(async () => {
