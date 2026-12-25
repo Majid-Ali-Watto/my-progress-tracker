@@ -2,7 +2,7 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, PORT, API_BASE, APP_ID } = require('./config');
+const { ROOT, INSTALLED, DATA_DIR, PORT, API_BASE, APP_ID } = require('./config');
 const { findNode } = require('./node-binary');
 
 let serverProcess = null;
@@ -26,16 +26,17 @@ async function startServer() {
     return;
   }
   if (state === 'foreign') {
-    throw new Error(`Port ${PORT} is used by another program.\nSet a free PORT in .env and restart.`);
+    throw new Error(`Port ${PORT} is used by another program.\nSet a free PORT in ${DATA_DIR}/.env and restart.`);
   }
 
   const entry = path.join(ROOT, 'dist', 'main.js');
   if (!fs.existsSync(entry)) throw new Error('dist/main.js not found. Run "make build" first.');
 
   let exited = null;
-  serverProcess = spawn(findNode(), [entry], {
-    cwd: ROOT, // the API opens ./tickets.db and ./.env
-    env: { ...process.env, PORT: String(PORT) },
+  serverProcess = spawn(INSTALLED ? process.execPath : findNode(), [entry], {
+    cwd: DATA_DIR, // the API opens ./tickets.db and ./.env
+    // The installed app brings no system Node: its own binary runs the API as plain Node.
+    env: { ...process.env, PORT: String(PORT), ...(INSTALLED && { ELECTRON_RUN_AS_NODE: '1' }) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   serverProcess.stdout.on('data', (d) => process.stdout.write(`[api] ${d}`));

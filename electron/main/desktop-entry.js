@@ -5,13 +5,16 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { ROOT, APP_ID, APP_TITLE, ICON } = require('./config');
+const { ROOT, INSTALLED, DATA_DIR, APP_ID, APP_TITLE, ICON } = require('./config');
 
 const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron');
 const dataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
 const configHome = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
 const MENU_FILE = path.join(dataHome, 'applications', `${APP_ID}.desktop`);
 const AUTOSTART_FILE = path.join(configHome, 'autostart', `${APP_ID}.desktop`);
+
+// The installed binary finds its app by itself; a checkout's Electron needs the path.
+const COMMAND = INSTALLED ? [process.execPath] : [ELECTRON, ROOT];
 
 const quote = (p) => `"${p.replace(/(["`$\\])/g, '\\$1')}"`;
 
@@ -22,8 +25,8 @@ function entry(extraArgs = []) {
     'Type=Application',
     `Name=${APP_TITLE}`,
     'Comment=Track Jira tickets and other work',
-    `Exec=${[quote(ELECTRON), quote(ROOT), ...extraArgs].join(' ')}`,
-    `Path=${ROOT}`,
+    `Exec=${[...COMMAND.map(quote), ...extraArgs].join(' ')}`,
+    `Path=${DATA_DIR}`,
     `Icon=${ICON}`,
     'Terminal=false',
     'Categories=Office;ProjectManagement;',

@@ -36,6 +36,11 @@ The app starts the API (`node dist/main.js`) on `127.0.0.1:PORT` (default **4782
 If our API is already running there (for example `npm run start:dev`), the app uses it; if another program owns the port, the app says so and you set a different `PORT` in `.env`.
 The API runs on the system `node` (found on `PATH`, else the newest nvm install, else `NODE_BINARY`).
 
+### Installation file (.deb)
+
+`make deb` builds `build/my-progress-tracker_<version>_amd64.deb`; install it with `sudo apt install ./build/my-progress-tracker_*.deb`. It needs no Node.js or checkout.
+The installed app keeps `tickets.db`, `.env` and `.mcp-token` in `~/.local/share/my-progress-tracker`. To move over from a checkout, quit the app, copy those three files there, then run `make uninstall-desktop` so the app menu opens the installed app.
+
 ### App menu and tray
 
 - `make install-desktop` adds **Progress Tracker** to the app menu (`~/.local/share/applications`). `make uninstall-desktop` removes it.

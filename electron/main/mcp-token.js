@@ -1,4 +1,4 @@
-// The MCP access token (.mcp-token in the repo root, where the API also looks for it). The
+// The MCP access token (.mcp-token in DATA_DIR, where the API also looks for it). The
 // API checks it on every /mcp request, so a regenerated token takes effect at once. Same file
 // rules as src/mcp/mcp-token.ts: created 0600 with 'wx', replaced by an atomic rename.
 const crypto = require('node:crypto');

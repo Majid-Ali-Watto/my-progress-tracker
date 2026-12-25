@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Progress Tracker
+Comment=Track Jira tickets and other work
+Exec=/opt/my-progress-tracker/my-progress-tracker
+Icon=my-progress-tracker
+Terminal=false
+Categories=Office;ProjectManagement;
+StartupWMClass=my-progress-tracker

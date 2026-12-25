@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# Only where AppArmor restricts user namespaces; older AppArmor cannot parse the profile and does not need it.
+if [ "$1" = configure ] && [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+  apparmor_parser -r -T -W /etc/apparmor.d/opt.my-progress-tracker || echo "Could not load the AppArmor profile" >&2
+fi

@@ -1,0 +1,8 @@
+# Progress Tracker (.deb): let Electron's sandbox use user namespaces, which Ubuntu 24.04+ blocks.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile opt.my-progress-tracker /opt/my-progress-tracker/my-progress-tracker flags=(unconfined) {
+  userns,
+  include if exists <local/opt.my-progress-tracker>
+}

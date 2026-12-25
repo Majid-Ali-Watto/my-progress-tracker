@@ -3,8 +3,9 @@
 ## Main process (`main/`, CommonJS)
 
 - `index.js`: lifecycle only. Single-instance lock (a second launch shows the window), `--hidden` starts in the tray, SIGTERM/SIGINT quit cleanly.
+- `install.js`: tells a checkout from the installed .deb and gives its data folder (`DATA_DIR`: `tickets.db`, `.env`, `.mcp-token`).
 - `config.js`: loads `.env`; `PORT` (default 47821), `APP_ID`, paths and icons.
-- `api-server.js`: probes `GET /health` on `PORT`. Reuses our API, refuses a port owned by another program, otherwise spawns `node dist/main.js` and stops it on quit.
+- `api-server.js`: probes `GET /health` on `PORT`. Reuses our API, refuses a port owned by another program, otherwise spawns `dist/main.js` (system Node, or the app's own binary when installed) and stops it on quit.
 - `node-binary.js`: finds the system Node (`NODE_BINARY`, `PATH`, newest nvm). App-menu launches have no shell profile, so nvm's node is not on `PATH`. The run driver reuses it.
 - `api-client.js`: `apiRequest()` for the main process (IPC proxy and tray).
 - `window.js`: the one BrowserWindow (`contextIsolation`, `sandbox`, no Node in the renderer). Closing hides it; `sendCommand()` passes tray actions to the renderer. `openExternal` allows only http(s) URLs.

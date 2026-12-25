@@ -26,7 +26,7 @@
     "app": "npm run build && electron .",
     "app:dev": "electron .",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-    "test": "jest && node --test --no-warnings electron/renderer/renderer.test.mjs",
+    "test": "jest && node --test --no-warnings electron/renderer/renderer.test.mjs electron/main/install.test.mjs",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",

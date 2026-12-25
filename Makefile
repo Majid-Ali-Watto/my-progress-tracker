@@ -7,7 +7,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help install env build app dev install-desktop uninstall-desktop apparmor api api-dev test lint format clean
+.PHONY: help install env build app dev deb install-desktop uninstall-desktop apparmor api api-dev test lint format clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -59,6 +59,9 @@ lint: ## Lint the API sources
 
 format: ## Format the API sources
 	npm run format
+
+deb: ## Build the installation file, build/my-progress-tracker_<version>_amd64.deb
+	packaging/build-deb.sh
 
 clean: ## Remove build output
 	rm -rf dist

@@ -17,6 +17,7 @@ export PATH="$(ls -d $HOME/.nvm/versions/node/*/bin | sort | tail -1):$PATH"
 | Lint / format API | `npm run lint` · `npm run format` |
 | Typecheck | `node_modules/.bin/tsc --noEmit -p tsconfig.json` |
 | Run / screenshot the app | use the `/run-my-progress-tracker` skill (`.claude/skills/run-my-progress-tracker/`) |
+| Installation file (`build/*.deb`) | `make deb` |
 | Add to the app menu | `make install-desktop` (`make uninstall-desktop` removes it and autostart) |
 
 ## Layout
@@ -43,5 +44,6 @@ electron/                  desktop app (see electron/CLAUDE.md)
 - **`.env` holds a live Jira token.** Never print it, commit it or send it anywhere except Jira.
 - **`.mcp-token` is the bearer secret for `/mcp`.** Never print, log, commit or paste it into docs; the app shows it only in the AI tools dialog.
 - **The renderer has no framework or bundler on purpose.** Keep plain ES modules unless the UI outgrows them (see electron/CLAUDE.md).
-- **The API runs on the system Node,** not Electron's, because `sqlite3` is a native module.
+- **The API runs on the system Node** in a checkout; the installed app (`/opt/my-progress-tracker`) runs it with its own binary (`ELECTRON_RUN_AS_NODE`).
+- **Data folder:** the repo root in a checkout, `~/.local/share/my-progress-tracker` in the installed app (`electron/main/install.js`). The rules above cover both.
 - **Restart after changes:** the API needs `npm run build` and an app restart. Renderer changes only need an app reload or restart.
