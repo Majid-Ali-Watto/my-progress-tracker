@@ -17,6 +17,39 @@
   padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius);
 }
 .desc.empty-desc { color: var(--text-3); font-style: italic; }
+/* Formatted Jira text */
+.desc > :first-child { margin-top: 0; }
+.desc > :last-child { margin-bottom: 0; }
+.desc p, .desc ul, .desc ol, .desc pre, .desc blockquote, .desc .adf-panel, .desc .adf-table, .desc details { margin: 0 0 8px; }
+.desc :is(h4, h5, h6) { margin: 14px 0 6px; font-size: 14px; font-weight: 650; line-height: 1.35; }
+.desc h4 { font-size: 15.5px; }
+.desc :is(ul, ol) { padding-left: 20px; }
+.desc li > :is(p, ul, ol) { margin: 0 0 2px; }
+.desc .adf-tasks { list-style: none; padding-left: 0; }
+.desc .adf-tasks .adf-tasks { padding-left: 20px; }
+.desc code { padding: 1px 4px; border-radius: 4px; background: var(--border); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.desc pre { padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); word-break: normal; }
+.desc pre code { padding: 0; background: none; white-space: pre; }
+.desc blockquote { padding-left: 10px; border-left: 3px solid var(--border-strong); color: var(--text-2); }
+.desc hr { margin: 12px 0; border: 0; border-top: 1px solid var(--border-strong); }
+.desc summary { cursor: pointer; font-weight: 600; }
+.desc .adf-panel { padding: 8px 10px; border-radius: 6px; background: var(--st-blue-bg); }
+.desc .adf-panel > :last-child { margin-bottom: 0; }
+.desc .adf-panel.note { background: var(--st-purple-bg); }
+.desc .adf-panel.success { background: var(--st-green-bg); }
+.desc .adf-panel.warning { background: var(--st-yellow-bg); }
+.desc .adf-panel.error { background: var(--st-red-bg); }
+.desc .adf-table { overflow-x: auto; }
+.desc table { width: auto; border-collapse: collapse; }
+.desc :is(th, td) {
+  min-width: 70px; height: auto; padding: 5px 8px; border: 1px solid var(--border-strong);
+  text-align: left; vertical-align: top; white-space: pre-wrap; background: var(--surface);
+}
+.desc th { background: var(--surface-2); font-weight: 600; }
+.desc tr { user-select: text; }
+.desc :is(th, td) > :last-child { margin-bottom: 0; }
+.adf-mention { color: var(--accent); }
+.adf-media { color: var(--text-2); }
 .panel-actions { display: flex; gap: 8px; margin-top: 4px; }
 .desc .link { border: 0; padding: 0; background: none; color: var(--accent); cursor: pointer; text-align: left; word-break: break-all; font: inherit; }
 .desc .link:hover { text-decoration: underline; }

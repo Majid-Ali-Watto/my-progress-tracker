@@ -21,6 +21,8 @@ export const ticketsApi = {
 export const jiraApi = {
   status: () => request('GET', '/jira/status'),
   statuses: () => request('GET', '/jira/statuses'),
+  /** Status keys Jira lets the user move this issue to now */
+  nextStatuses: (key) => request('GET', `/jira/issues/${encodeURIComponent(key)}/next-statuses`),
   /** body: { days }, { since: 'YYYY-MM-DD' }, or {} for everything changed since the last sync */
   sync: (body) => request('POST', '/jira/sync', body),
   /** query: { from?, to? } (YYYY-MM-DD, inclusive) -> the user's own worklogs { issue_key, issue_title, date, minutes } */

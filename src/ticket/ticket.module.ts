@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { JiraModule } from '../jira/jira.module';
 import { Ticket } from './ticket.entity';
 import { TicketService } from './ticket.service';
 import { TicketController } from './ticket.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Ticket])],
+  imports: [TypeOrmModule.forFeature([Ticket]), JiraModule],
   controllers: [TicketController],
   providers: [TicketService],
   exports: [TicketService],

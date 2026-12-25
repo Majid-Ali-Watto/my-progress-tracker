@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   Between,
   FindOptionsWhere,
+  In,
   IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
@@ -33,6 +34,8 @@ import { JiraIssue, JiraSyncResult } from './jira.types';
 const STATUS_CACHE_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 const MAX_DAYS = 365;
+/** Raise it when toTicket() fills a new ticket field: the next incremental sync then refreshes every ticket once. */
+const TICKET_FIELDS_VERSION = 1;
 /** Delay before the first background sync, so startup stays fast. */
 const FIRST_AUTO_SYNC_MS = 15_000;
 /** Parallel worklog requests per sync. */
@@ -113,6 +116,7 @@ export class JiraService
         fetched: lastOk.fetched,
         created: lastOk.created,
         updated: lastOk.updated,
+        truncated: lastOk.truncated,
       },
       lastError: latest?.error
         ? { at: latest.finishedAt, message: latest.error }
@@ -154,6 +158,49 @@ export class JiraService
     return sorted;
   }
 
+  // ---------- Workflow ----------
+
+  /** Where Jira lets the user move an issue now, as status keys. */
+  async nextStatuses(key: string): Promise<string[]> {
+    this.requireConfig();
+    const { transitions = [] } = await this.jira.workflowState(key);
+    return [
+      ...new Set(transitions.map((t) => toStatusKey(t.to?.name ?? ''))),
+    ].filter(Boolean);
+  }
+
+  /** Changes an issue's status in Jira, through the transition that leads there. */
+  async changeStatus(key: string, status: string): Promise<void> {
+    this.requireConfig();
+    const { fields, transitions = [] } = await this.jira.workflowState(key);
+    const current = fields.status?.name ?? '';
+    if (toStatusKey(current) === status) return; // only our copy was behind
+    const step = transitions.find(
+      (t) => toStatusKey(t.to?.name ?? '') === status,
+    );
+    if (!step) {
+      const names = [...new Set(transitions.map((t) => t.to?.name))].join(', ');
+      throw new BadRequestException(
+        `Jira doesn't let you move ${key} from "${current}" to that status. ` +
+          (names ? `From here it can go to: ${names}.` : 'It allows no moves.'),
+      );
+    }
+    await this.jira.transition(key, step.id);
+    this.logger.log(`${key}: ${current} -> ${step.to?.name}`);
+  }
+
+  private requireConfig(): JiraConfig {
+    const cfg = readJiraConfig();
+    if (!isConfigured(cfg)) {
+      throw new BadRequestException(
+        'Jira is not configured. Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN in .env and restart.',
+      );
+    }
+    return cfg;
+  }
+
+  // ---------- Sync ----------
+
   /**
    * Syncs everything updated since the last incremental sync (one day of overlap
    * absorbs time-zone differences). The first one refreshes every imported ticket.
@@ -191,12 +238,7 @@ export class JiraService
     trigger: SyncTrigger = 'manual',
     incremental = false,
   ): Promise<JiraSyncResult> {
-    const cfg = readJiraConfig();
-    if (!isConfigured(cfg)) {
-      throw new BadRequestException(
-        'Jira is not configured. Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN in .env and restart.',
-      );
-    }
+    const cfg = this.requireConfig();
     const jqlPeriod = typeof period === 'number' ? `-${period}d` : period;
     const run = this.queue.then(() =>
       this.recordRun({ trigger, incremental, period: jqlPeriod }, () =>
@@ -219,6 +261,7 @@ export class JiraService
         this.runs.create({
           ...run,
           ...result,
+          fieldsVersion: TICKET_FIELDS_VERSION,
           startedAt,
           finishedAt: new Date(),
         }),
@@ -252,12 +295,13 @@ export class JiraService
   ): Promise<JiraSyncResult> {
     const me = await this.jira.verifyAuth();
     const from = jqlPeriod.startsWith('-') ? jqlPeriod : `"${jqlPeriod}"`;
-    const issues = await this.jira.searchIssues(
+    const { issues, more } = await this.jira.searchIssues(
       `(${cfg.filter}) AND updated >= ${from} ORDER BY updated DESC`,
       [
         'summary',
         'description',
         'status',
+        'reporter',
         'created',
         'timespent',
         'aggregatetimespent',
@@ -282,7 +326,14 @@ export class JiraService
       }
     }
 
-    result.worklogIssues = await this.importWorklogs(me.accountId, from);
+    const worklogs = await this.importWorklogs(me.accountId, from);
+    result.worklogIssues = worklogs.issues;
+    if (more || worklogs.more) {
+      result.truncated = true;
+      this.logger.warn(
+        `More than ${cfg.maxIssues} issues matched; raise JIRA_MAX_ISSUES to import them all`,
+      );
+    }
     this.statusCache = undefined; // new projects may have been imported
     return result;
   }
@@ -290,6 +341,7 @@ export class JiraService
   /**
    * Refreshes the user's worklogs on every issue they logged time on that changed in the
    * period (adding or deleting a worklog updates the issue), on any project or assignee.
+   * An issue whose last worklog of the user was deleted no longer matches: forgetDeleted().
    * The first run after worklogs were introduced looks back a full year.
    */
   private async importWorklogs(accountId: string, from: string) {
@@ -297,7 +349,7 @@ export class JiraService
       where: { worklogIssues: Not(IsNull()), error: IsNull() },
     });
     const since = synced ? from : `-${MAX_DAYS}d`;
-    const issues = await this.jira.searchIssues(
+    const { issues, more } = await this.jira.searchIssues(
       `worklogAuthor = currentUser() AND updated >= ${since} ORDER BY updated DESC`,
       ['summary', 'parent'],
     );
@@ -336,12 +388,34 @@ export class JiraService
         if (rows.length) await tx.insert(JiraWorklog, rows);
       }
     });
-    return issues.length;
+    if (synced) await this.forgetDeleted(from);
+    return { issues: issues.length, more };
+  }
+
+  /** Drops stored worklogs that were deleted in Jira. A token that may not read the list only costs this step. */
+  private async forgetDeleted(from: string) {
+    const since = from.startsWith('-')
+      ? Date.now() - parseInt(from.slice(1), 10) * DAY_MS
+      : Date.parse(from.replaceAll('"', ''));
+    try {
+      const ids = await this.jira.deletedWorklogIds(since);
+      for (let i = 0; i < ids.length; i += 500)
+        await this.worklogs.delete({ id: In(ids.slice(i, i + 500)) });
+    } catch (err) {
+      this.logger.warn(
+        `Cannot check for deleted worklogs: ${(err as Error).message}`,
+      );
+    }
   }
 
   private lastIncremental() {
     return this.runs.findOne({
-      where: { incremental: true, error: IsNull() },
+      where: {
+        incremental: true,
+        error: IsNull(),
+        fieldsVersion: TICKET_FIELDS_VERSION,
+        truncated: false, // what it left out still has to come in
+      },
       order: { id: 'DESC' },
     });
   }
@@ -377,6 +451,8 @@ function toTicket(issue: JiraIssue, cfg: JiraConfig): Partial<Ticket> {
     title: issue.fields.summary ?? issue.key,
     link: `${cfg.baseUrl}/browse/${issue.key}`,
     description: adfToText(issue.fields.description).trim(),
+    description_adf: (issue.fields.description as object | null) ?? null,
+    reporter: issue.fields.reporter?.displayName ?? null,
     // Keep Jira's own status, e.g. "Ready for QA" -> ready_for_qa
     status: toStatusKey(issue.fields.status?.name ?? '') || TicketStatus.TODO,
     type: inSprint ? TicketType.SPRINT : TicketType.OPERATION,

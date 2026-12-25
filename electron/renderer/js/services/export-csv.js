@@ -4,8 +4,9 @@ import { formatDuration, label, plural } from '../core/format.js';
 import { selectedTickets, state } from '../core/store.js';
 import { toast } from '../components/toast.js';
 
-const escapeCell = (value) => {
-  const s = String(value ?? '');
+/** A text a spreadsheet would run as a formula (Jira titles come from other people) gets a ' in front. */
+export const escapeCell = (value) => {
+  const s = typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value ?? '');
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
@@ -29,6 +30,7 @@ const TICKET_COLUMNS = [
   ['Type', (t) => t.type],
   ['Status', (t) => label(t.status)],
   ['Source', (t) => t.source],
+  ['Reporter', (t) => t.reporter],
   ['Time_Spent_Minutes', (t) => t.time_spent_minutes ?? ''],
   ['Time_Spent', (t) => formatDuration(t.time_spent_minutes)],
   ['Created', (t) => t.createdAt],

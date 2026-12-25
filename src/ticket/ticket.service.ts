@@ -46,8 +46,15 @@ export class TicketService {
     return this.repo.findOneBy({ id });
   }
 
-  update(id: number, dto: UpdateTicketDto) {
-    return this.repo.update(id, dto);
+  async update(id: number, dto: UpdateTicketDto) {
+    const changes: Partial<Ticket> = { ...dto };
+    if (dto.description !== undefined) {
+      const ticket = await this.findOne(id);
+      // The formatted copy would still show the old text.
+      if ((ticket?.description ?? '') !== dto.description)
+        changes.description_adf = null;
+    }
+    return this.repo.update(id, changes);
   }
 
   remove(id: number) {

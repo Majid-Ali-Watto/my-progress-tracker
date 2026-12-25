@@ -142,12 +142,14 @@ describe('MCP tools (temp database)', () => {
       status: 'todo',
       source: TicketSource.JIRA,
       description: 'y'.repeat(FULL_TEXT_MAX + 500),
+      description_adf: { type: 'doc' },
     } as never);
     const one = await call('get_ticket', { id: big.id });
     expect(
       (one.data.description as string).startsWith('y'.repeat(FULL_TEXT_MAX)),
     ).toBe(true);
     expect(one.data.description).toContain('[+500 chars]');
+    expect(one.data).not.toHaveProperty('description_adf');
     expect(one.data.untrusted).toBe(UNTRUSTED_NOTE);
 
     const missing = await call('get_ticket', { id: 999_999 });

@@ -37,6 +37,14 @@ export class Ticket {
   @Column({ nullable: true })
   description: string;
 
+  /** Jira's own formatted description (Atlassian Document Format); null when there is none or `description` was edited here. */
+  @Column({ type: 'simple-json', nullable: true })
+  description_adf: object | null;
+
+  /** Who reported the Jira issue. */
+  @Column({ type: 'text', nullable: true })
+  reporter: string | null;
+
   @Column({ nullable: true })
   ticket_no: string;
 

@@ -1,4 +1,12 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { SyncJiraDto } from './dto/sync-jira.dto';
 import { WorklogRangeDto } from './dto/worklog-range.dto';
 import { JiraService } from './jira.service';
@@ -15,6 +23,12 @@ export class JiraController {
   @Get('statuses')
   statuses() {
     return this.jiraService.statuses();
+  }
+
+  /** Status keys Jira lets the user move this issue to now. */
+  @Get('issues/:key/next-statuses')
+  nextStatuses(@Param('key') key: string) {
+    return this.jiraService.nextStatuses(key);
   }
 
   /** The user's own Jira worklogs, by day: { id, issue_key, issue_title, date, minutes }[] */

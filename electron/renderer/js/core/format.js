@@ -205,7 +205,11 @@ export function periodBounds({ period, n, unit, from, to } = {}, now = new Date(
     case 'last': {
       const count = lastCount(n);
       if (unit === 'hours') return { start: new Date(now.getTime() - count * 3_600_000) };
-      const start = unit === 'months' ? at(y, m - count, d + 1) : at(y, m, d + 1 - count * (unit === 'weeks' ? 7 : 1));
+      // Months: the day after the same date last month, clamped to that month's length (31 Mar -> 1 Mar).
+      const daysIn = (mm) => new Date(y, mm + 1, 0).getDate();
+      const start = unit === 'months'
+        ? at(y, m - count, Math.min(d, daysIn(m - count)) + 1)
+        : at(y, m, d + 1 - count * (unit === 'weeks' ? 7 : 1));
       return { start, end: at(y, m, d + 1) };
     }
     case 'custom': {

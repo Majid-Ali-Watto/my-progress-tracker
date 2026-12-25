@@ -29,6 +29,7 @@ js/core/
   dom.js, format.js  helpers ($, el, fillSelect) and display formatting (label, statusTone, dates)
 js/services/         data loading (tickets.js, activities.js) and CSV export
 js/components/       one module per UI area; each exports init*() and its open*() actions
+                     adf.js: Jira's formatted description as DOM nodes (never HTML; only http(s) links are clickable)
                      view-nav.js shows elements whose data-view matches state.view (Tickets / Activity tabs)
                      date-range.js: the shared date filter control (presets, "Last N", custom from–to)
                      ai-tools.js: "AI tools" dialog (MCP URL, access token with Regenerate, setup configs that include the token) and a 4 s poll of GET /changes that reloads data after MCP writes
@@ -45,4 +46,4 @@ When adding UI: put markup in `index.html` and styles in the matching `styles/*.
 
 ## Checking changes
 
-The renderer has no unit tests. Drive it with the run skill (`/run-my-progress-tracker`): its driver loads this renderer and preload in a hidden window against a DB copy on port 47829, and takes screenshots. It mirrors the IPC handlers in `main/ipc.js`, so add new channels there too. After editing, grep that every `$('#id')` used in `js/` exists in `index.html`.
+`renderer.test.mjs` (part of `npm test`) covers pure modules only. Drive the UI with the run skill (`/run-my-progress-tracker`): its driver loads this renderer and preload in a hidden window against a DB copy on port 47829, and takes screenshots. It mirrors the IPC handlers in `main/ipc.js`, so add new channels there too. After editing, grep that every `$('#id')` used in `js/` exists in `index.html`.

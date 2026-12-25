@@ -19,6 +19,9 @@ function toggleDateField() {
   $('#jira-date').required = byDate;
 }
 
+const TRUNCATED =
+  'More issues matched than JIRA_MAX_ISSUES allows, so the least recently updated ones were left out. Raise it in .env and restart.';
+
 function clock(iso) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 }
@@ -46,12 +49,14 @@ function renderState() {
   const failed = lastError && (!lastSync || new Date(lastError.at) > new Date(lastSync.at));
   if (jira.syncing || syncingHere) node.textContent = 'Syncing…';
   else if (failed) node.textContent = 'Last sync failed';
+  else if (lastSync?.truncated) node.textContent = 'Synced in part';
   else node.textContent = lastSync ? `Synced ${timeAgo(lastSync.at)}` : 'Not synced yet';
   node.className = `jira-state${failed ? ' failed' : ''}`;
   node.title = [
     jira.baseUrl,
     lastSync && `Last sync: ${fullDate(lastSync.at)} (${lastSync.trigger === 'auto' ? 'background' : 'manual'})`,
     failed && `Failed ${fullDate(lastError.at)}: ${lastError.message}`,
+    lastSync?.truncated && TRUNCATED,
     autoSyncText(jira),
   ]
     .filter(Boolean)
@@ -119,6 +124,7 @@ async function runSync(e) {
   try {
     const r = await jiraApi.sync(body);
     const parts = [r.created && `${r.created} new`, r.updated && `${r.updated} updated`].filter(Boolean);
+    if (r.truncated) toast(TRUNCATED, 'error');
     toast(r.fetched ? `Jira sync done: ${parts.join(', ')}` : 'Jira sync done: no issues in that period', 'success');
     await Promise.all([loadStatuses(), loadTickets(), loadHours()]);
   } catch (err) {

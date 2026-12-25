@@ -1,9 +1,11 @@
 import { BadGatewayException, Injectable } from '@nestjs/common';
 import { JiraConfig, readJiraConfig } from './jira.config';
 import {
+  JiraDeletedWorklogs,
   JiraIssue,
   JiraProjectStatuses,
   JiraSearchResponse,
+  JiraWorkflowState,
   JiraWorklogPage,
 } from './jira.types';
 
@@ -47,8 +49,11 @@ export class JiraClient {
     return worklogs;
   }
 
-  /** All issues matching the JQL, up to JIRA_MAX_ISSUES, following nextPageToken. */
-  async searchIssues(jql: string, fields: string[]): Promise<JiraIssue[]> {
+  /** Issues matching the JQL, up to JIRA_MAX_ISSUES, following nextPageToken; `more`: others matched too. */
+  async searchIssues(
+    jql: string,
+    fields: string[],
+  ): Promise<{ issues: JiraIssue[]; more: boolean }> {
     const { maxIssues } = this.config;
     const issues: JiraIssue[] = [];
     let nextPageToken: string | undefined;
@@ -69,7 +74,44 @@ export class JiraClient {
       nextPageToken = page.isLast ? undefined : page.nextPageToken;
     } while (nextPageToken && issues.length < maxIssues);
 
-    return issues;
+    return { issues, more: Boolean(nextPageToken) };
+  }
+
+  /** Ids of every worklog deleted since then (epoch milliseconds), whoever's it was. */
+  async deletedWorklogIds(since: number): Promise<string[]> {
+    const ids: string[] = [];
+    let page: JiraDeletedWorklogs;
+    do {
+      const res = await this.request(
+        `/rest/api/3/worklog/deleted?since=${since}`,
+      );
+      await this.ensureOk(res);
+      page = (await res.json()) as JiraDeletedWorklogs;
+      ids.push(...page.values.map((v) => String(v.worklogId)));
+      if (page.until <= since) break; // no progress: never loop on one page
+      since = page.until;
+    } while (!page.lastPage);
+    return ids;
+  }
+
+  async workflowState(key: string): Promise<JiraWorkflowState> {
+    const res = await this.request(
+      `/rest/api/3/issue/${encodeURIComponent(key)}?fields=status&expand=transitions`,
+    );
+    await this.ensureOk(res);
+    return (await res.json()) as JiraWorkflowState;
+  }
+
+  /** Moves an issue along its workflow: a real change in Jira. */
+  async transition(key: string, transitionId: string): Promise<void> {
+    const res = await this.request(
+      `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ transition: { id: transitionId } }),
+      },
+    );
+    await this.ensureOk(res);
   }
 
   /** Status names used by a project's workflows (all issue types). */
@@ -101,7 +143,20 @@ export class JiraClient {
     if (res.ok) return;
     const body = await res.text();
     throw new BadGatewayException(
-      `Jira responded ${res.status}: ${body.slice(0, 500)}`,
+      `Jira responded ${res.status}: ${errorText(body).slice(0, 500)}`,
     );
+  }
+}
+
+/** Jira's own words from an error body: { errorMessages: [], errors: { field: message } }. */
+function errorText(body: string): string {
+  try {
+    const { errorMessages = [], errors = {} } = JSON.parse(body) as {
+      errorMessages?: string[];
+      errors?: Record<string, string>;
+    };
+    return [...errorMessages, ...Object.values(errors)].join(' ') || body;
+  } catch {
+    return body;
   }
 }

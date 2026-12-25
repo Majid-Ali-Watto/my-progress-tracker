@@ -37,9 +37,10 @@ const ticketFields = {
   description: z.string().optional(),
 };
 
-/** A ticket with its text capped at `max` characters. */
+/** A ticket with its text capped at `max` characters, without the formatted copy of its description. */
 const capped = (t: Ticket, max: number) => ({
   ...t,
+  description_adf: undefined, // JSON leaves it out
   title: clip(t.title, max),
   description: clip(t.description, max),
 });
@@ -149,7 +150,7 @@ export class TicketTools {
       {
         title: 'Update ticket',
         description:
-          'Change fields of a ticket. Jira-sourced tickets (source "jira") are overwritten by the next Jira sync, so such changes are lost. Tickets cannot be deleted over MCP.',
+          'Change fields of a ticket. Jira-sourced tickets (source "jira") are overwritten by the next Jira sync, and nothing (a new status included) is sent to Jira, so such changes are lost. Tickets cannot be deleted over MCP.',
         inputSchema: { id, ...partial(ticketFields) },
         annotations: OVERWRITE,
       },

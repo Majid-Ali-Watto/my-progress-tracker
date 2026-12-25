@@ -37,7 +37,7 @@
   <section class="view" data-view="tickets">
   <div class="filterbar">
     <div class="search">
-      <input id="search" type="search" placeholder="Search tickets…" autocomplete="off" />
+      <input id="search" type="search" aria-label="Search tickets" placeholder="Search tickets…" autocomplete="off" />
       <kbd class="search-kbd">/</kbd>
     </div>
     <select id="filter-type" aria-label="Type"></select>
@@ -90,7 +90,7 @@
             <th class="sortable col-no" data-sort="ticket_no">Ticket</th>
             <th class="sortable col-title" data-sort="title">Title</th>
             <th class="sortable" data-sort="status">Status</th>
-            <th class="sortable" data-sort="type">Type</th>
+            <th class="sortable" data-sort="reporter">Reporter</th>
             <th class="sortable" data-sort="source">Source</th>
             <th class="sortable col-time" data-sort="time_spent_minutes" title="Time logged in Jira, sub-tasks included">Time</th>
             <th class="sortable col-date" data-sort="createdAt">Created</th>
@@ -116,6 +116,7 @@
         <dl class="props">
           <dt>Status</dt>
           <dd><select id="panel-status" aria-label="Status"></select></dd>
+          <dt>Reporter</dt><dd id="panel-reporter"></dd>
           <dt>Type</dt><dd id="panel-type"></dd>
           <dt>Source</dt><dd id="panel-source"></dd>
           <dt>Time spent</dt><dd id="panel-time"></dd>
@@ -125,7 +126,7 @@
           <button id="panel-edit" class="btn" title="Edit (E)">Edit</button>
           <button id="panel-delete" class="btn btn-danger-ghost" title="Delete (Del)">Delete</button>
         </div>
-        <p id="panel-jira-note" class="hint" hidden>From Jira: the next sync overwrites local changes.</p>
+        <p id="panel-jira-note" class="hint" hidden>From Jira: a new status is sent to Jira; the next sync overwrites other local changes.</p>
         <h3 class="section-label">Description</h3>
         <div id="panel-desc" class="desc"></div>
       </div>
@@ -148,7 +149,7 @@
   <section class="view" data-view="activities" hidden>
     <div class="filterbar">
       <div class="search">
-        <input id="activity-search" type="search" placeholder="Search activity…" autocomplete="off" />
+        <input id="activity-search" type="search" aria-label="Search activity" placeholder="Search activity…" autocomplete="off" />
         <kbd class="search-kbd">/</kbd>
       </div>
       <div class="date-range" id="activity-period-range">
@@ -313,7 +314,7 @@
         <label for="f-description">Description</label>
         <textarea id="f-description" name="description" rows="6"></textarea>
       </div>
-      <p id="form-note" class="hint" hidden>This ticket comes from Jira. The next sync overwrites changes to these fields.</p>
+      <p id="form-note" class="hint" hidden>This ticket comes from Jira. A new status is sent to Jira; the next sync overwrites changes to the other fields.</p>
       <div class="dialog-buttons">
         <span class="muted small">Ctrl+Enter to save</span>
         <button type="button" class="btn" data-close>Cancel</button>

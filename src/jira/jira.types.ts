@@ -5,8 +5,15 @@ export interface JiraIssue {
     created?: string;
     description?: unknown;
     status?: { name?: string };
+    reporter?: { displayName?: string } | null;
     [field: string]: unknown;
   };
+}
+
+/** An issue's status and where its workflow lets the user move it from there. */
+export interface JiraWorkflowState {
+  fields: { status?: { name?: string } };
+  transitions?: { id: string; to?: { name?: string } }[];
 }
 
 export interface JiraSearchResponse {
@@ -24,6 +31,15 @@ export interface JiraSyncResult {
   updated: number;
   /** Issues whose worklogs were refreshed. */
   worklogIssues?: number;
+  /** Set when more matched than JIRA_MAX_ISSUES: only the most recently updated ones were read. */
+  truncated?: boolean;
+}
+
+/** GET /worklog/deleted */
+export interface JiraDeletedWorklogs {
+  values: { worklogId: number }[];
+  until: number;
+  lastPage: boolean;
 }
 
 /** GET /issue/{key}/worklog */

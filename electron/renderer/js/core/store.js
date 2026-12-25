@@ -33,6 +33,13 @@ function savedHoursSettings() {
   return defaults;
 }
 
+const DEFAULT_SORT = { key: 'createdAt', dir: 'desc' };
+
+function savedSort() {
+  const saved = JSON.parse(localStorage.getItem('sort') || 'null');
+  return !saved || saved.key === 'type' ? DEFAULT_SORT : saved; // the Type column is gone
+}
+
 export const state = {
   /** Visible section: 'tickets' | 'activities'. */
   view: VIEWS.includes(localStorage.getItem('view')) ? localStorage.getItem('view') : 'tickets',
@@ -43,7 +50,7 @@ export const state = {
   statuses: [...BUILT_IN_STATUSES],
   /** `date` filters on the created date (see defaultDateFilter in format.js). */
   filters: { search: '', type: '', status: '', source: '', date: defaultDateFilter() },
-  sort: JSON.parse(localStorage.getItem('sort') || 'null') || { key: 'createdAt', dir: 'desc' },
+  sort: savedSort(),
   selected: new Set(),
   /** Last clicked / keyboard-focused ticket id: Shift ranges and arrow keys start here. */
   anchorId: null,

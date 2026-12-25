@@ -25,11 +25,12 @@ tbody tr.selected td { background: var(--row-selected); }
 tbody tr.focused td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .col-check { width: 40px; padding-right: 0 !important; }
 .col-no { width: 120px; }
-.col-title { width: 50%; }
+.col-title { width: 50%; min-width: 180px; }
 .col-date { width: 110px; }
 .col-time { width: 80px; }
 td.time { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
 td.title { max-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+td.reporter { max-width: 150px; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-size: 13px; }
 td.date { color: var(--text-2); font-size: 13px; }
 
 .ticket-no-link {

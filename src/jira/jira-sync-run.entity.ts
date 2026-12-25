@@ -42,6 +42,14 @@ export class JiraSyncRun {
   @Column({ type: 'integer', nullable: true })
   worklogIssues: number | null;
 
+  /** More issues matched than JIRA_MAX_ISSUES, so the least recently updated ones were left out. */
+  @Column({ type: 'boolean', default: false })
+  truncated: boolean;
+
+  /** TICKET_FIELDS_VERSION of the code that ran it; null before there was one. */
+  @Column({ type: 'integer', nullable: true })
+  fieldsVersion: number | null;
+
   /** Set when the run failed. */
   @Column({ type: 'text', nullable: true })
   error: string | null;

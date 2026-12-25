@@ -49,7 +49,7 @@ The API runs on the system `node` (found on `PATH`, else the newest nvm install,
 The API syncs in the background every `JIRA_AUTO_SYNC_MINUTES` (default 60) while the app runs, and ~15 s after it starts if the last sync is older than that.
 Each background sync (and **Sync Jira now** / "Changes since last sync") fetches your issues **updated since the previous one**, with a day of overlap, so status changes, title edits and logged time all come in.
 The first one refreshes every imported ticket. The top bar shows "Synced 5 min ago" (hover for details and the next sync time), and the list reloads when a sync finishes.
-Limits: issues that stop matching `JIRA_JQL` (for example reassigned to someone else) stop updating, and a sync overwrites local edits to Jira tickets.
+Limits: issues that stop matching `JIRA_JQL` (for example reassigned to someone else) stop updating, and a sync overwrites local edits to Jira tickets (status changes go to Jira, so they stay).
 
 ### Features
 
@@ -58,7 +58,7 @@ Limits: issues that stop matching `JIRA_JQL` (for example reassigned to someone 
 - Statuses: the built-in ones plus every status used in your Jira projects, colour-coded.
 - **Time** column: time logged in Jira (sub-tasks included), shown Jira-style (`2w 1d 1h`). Sortable, shown in the details panel and exported to CSV.
 - Live search, plus filters for type, status and source (manual / jira). Click a column header to sort (default: newest first).
-- Click a row to see its details and description on the right, and change its status there. Double-click to edit. Click a ticket number to open its link.
+- Click a row to see its details, reporter and Jira-formatted description on the right, and change its status there. For a Jira ticket the list offers the moves its workflow allows, and the change is made in Jira first; if Jira refuses, nothing changes here either. Double-click to edit. Click a ticket number to open its link.
 - Multi-select (click, Ctrl/Shift-click or checkboxes). Export the selected rows, or all rows, to CSV.
 - Keyboard: `/` search, `N` new, `E`/`Enter` edit, `↑`/`↓` move, `Del` delete, `Esc` clear, `F5` refresh.
 - **Activity** tab (Ctrl+2): log work that isn't a ticket, such as meetings, code reviews, learning, support, documentation, planning and interviews, or a category you type yourself. Each entry has a date, time spent written like in Jira (`45m`, `1h 30m`, `1.5h`, `2d`, `1d 4h`, `1w`, where 1d = 8h and 1w = 5d), notes and an optional link. Entries are grouped by day with daily totals, plus time per category for the chosen period (today, this/last week, this/last month, all time). Click a category chip to filter by it. Export to CSV.
@@ -112,15 +112,15 @@ Deleting an activity or a day off over MCP needs a second call with `confirmed: 
 | `JIRA_JQL` | no | Base filter, default `assignee = currentUser()`. The sync adds the chosen time period |
 | `JIRA_CLOUD_ID` | no | Only for API tokens "with scopes": sends calls through `api.atlassian.com` |
 | `JIRA_SPRINT_FIELD` | no | `customfield_10020`. Issues in a sprint get type `sprint`, others `operation` |
-| `JIRA_MAX_ISSUES` | no | `200` |
+| `JIRA_MAX_ISSUES` | no | `200`. If a sync matches more, the least recently updated ones are left out and the top bar says "Synced in part" until you raise it |
 | `JIRA_AUTO_SYNC_MINUTES` | no | `60`. Minutes between background syncs; `0` turns them off |
 | `PORT` | no | `47821`. Local API port |
 
 Restart the app after you change `.env`. The sync dialog only asks for the time period.
 Only Jira Cloud is supported (REST API v3).
 
-Jira status names map to local statuses (for example "In Review" → `code_review`, "Testing" → `qa`).
-A status name with no mapping falls back to its Jira category: to do → `todo`, in progress → `in_progress`, done → `done`.
+Jira's own statuses are kept, written as keys (for example "Ready for QA" → `ready_for_qa`).
+Changing the status of a Jira ticket in the app also changes it in Jira, so the token needs permission to transition issues (scoped tokens: `write:jira-work`).
 
 ## API
 
@@ -128,8 +128,9 @@ A status name with no mapping falls back to its Jira category: to do → `todo`,
 | --- | --- | --- |
 | GET | `/tickets` | all tickets |
 | GET | `/tickets/filter?search=&type=&status=&source=` | filtered |
-| GET / PATCH / DELETE | `/tickets/:id` | one ticket |
+| GET / PATCH / DELETE | `/tickets/:id` | one ticket. A new `status` on a Jira ticket is changed in Jira first |
 | POST | `/tickets` | create |
+| GET | `/jira/issues/:key/next-statuses` | statuses the issue can move to now |
 | GET | `/health` | `{ app: "my-progress-tracker", ok: true }`, used by the desktop app |
 | GET | `/jira/status` | configured, syncing, background-sync interval and next run, last sync, last error |
 | POST | `/jira/sync` | `{ "days": 1–365 }`, `{ "since": "YYYY-MM-DD" }`, or `{}` for changes since the last sync |

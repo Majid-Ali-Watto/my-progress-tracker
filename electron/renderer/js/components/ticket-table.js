@@ -1,6 +1,6 @@
 // The ticket list: rows, sortable headers, checkboxes, empty / loading states, status bar count.
 import { $, $$, el, on } from '../core/dom.js';
-import { formatDuration, formatTotal, fullDate, label, plural, relativeDate, sumMinutes } from '../core/format.js';
+import { formatDuration, formatTotal, fullDate, plural, relativeDate, sumMinutes } from '../core/format.js';
 import { clickSelect, hasActiveFilters, selectAll, setChecked, state, subscribe, toggleSort } from '../core/store.js';
 import { clearFilters } from './filter-bar.js';
 import { openJiraDialog } from './jira-sync.js';
@@ -25,7 +25,7 @@ function renderRow(t) {
     el('td', {}, [ticketNoButton(t)]),
     el('td', { className: 'title', textContent: t.title, title: t.title }),
     el('td', {}, [statusBadge(t.status)]),
-    el('td', {}, [el('span', { className: 'badge plain', textContent: label(t.type) })]),
+    el('td', { className: 'reporter', textContent: t.reporter || '—', title: t.reporter || '' }),
     el('td', {}, [sourceBadge(t.source)]),
     el('td', { className: 'time', textContent: formatDuration(t.time_spent_minutes) || '—' }),
     created,
